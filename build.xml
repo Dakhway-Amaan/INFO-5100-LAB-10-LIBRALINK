@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NetBeans Ant build file. The generated targets live in nbproject/build-impl.xml. -->
+<project name="LibraLink" default="default" basedir=".">
+    <description>Builds, tests, and runs the project LibraLink.</description>
+    <import file="nbproject/build-impl.xml"/>
+</project>

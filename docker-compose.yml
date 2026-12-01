@@ -1,0 +1,19 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: libralink-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: libralink
+      MYSQL_USER: libralink
+      MYSQL_PASSWORD: libralink123
+    ports:
+      - "3307:3306"   # host port 3307 (3306 is often used by a local MySQL install)
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+      - libralink-data:/var/lib/mysql
+
+volumes:
+  libralink-data:
