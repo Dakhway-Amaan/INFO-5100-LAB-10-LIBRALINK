@@ -52,7 +52,7 @@ src/libralink
 │   └── NetworkDAO, EnterpriseDAO, UserDAO, BookDAO, LoanDAO, WorkRequestDAO
 └── ui/                       Swing screens
     ├── LoginFrame.java       login, opens the right window for the role
-    ├── BaseFrame.java        abstract parent of every role window (header + tabs)
+    ├── BaseFrame.java        abstract parent of every role window (sidebar menu + pages)
     ├── SystemAdminFrame, LibraryAdminFrame, DistributorAdminFrame, LibrarianFrame, PatronFrame
     ├── BookPanel.java        book CRUD screen (shared by both admins)
     └── UI.java               small helpers (tables, forms, messages, bar chart)

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -45,10 +44,10 @@ public class PatronFrame extends BaseFrame {
     }
 
     @Override
-    protected void addTabs(JTabbedPane tabs) {
-        tabs.addTab("Search Books", catalogTab());
-        tabs.addTab("My Holds", holdsTab());
-        tabs.addTab("My Loans", UI.listPanel("My loans", null, loanTable));
+    protected void addPages() {
+        addPage("Search Books", catalogTab());
+        addPage("My Holds", holdsTab());
+        addPage("My Loans", UI.listPanel("My loans", null, loanTable));
     }
 
     @Override
@@ -73,11 +72,11 @@ public class PatronFrame extends BaseFrame {
     }
 
     private JPanel catalogTab() {
-        JButton search = new JButton("Search");
+        JButton search = UI.secondary("Search");
         search.addActionListener(e -> refresh());
         searchField.addActionListener(e -> refresh());   // Enter also searches
 
-        JButton hold = new JButton("Place Hold");
+        JButton hold = UI.primary("Place Hold");
         hold.addActionListener(e -> UI.run(this, () -> {
             requestDAO.placeHold(user, UI.selectedId(bookTable), noteField.getText().trim());
             noteField.setText("");
@@ -90,7 +89,7 @@ public class PatronFrame extends BaseFrame {
     }
 
     private JPanel holdsTab() {
-        JButton cancel = new JButton("Cancel Hold");
+        JButton cancel = UI.danger("Cancel Hold");
         cancel.addActionListener(e -> UI.run(this, () -> {
             WorkRequest r = holds.get(UI.selectedRow(holdTable));
             if (UI.confirm(this, "Cancel this hold?")) {

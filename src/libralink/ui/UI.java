@@ -1,15 +1,23 @@
 package libralink.ui;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.LinkedHashMap;
@@ -25,12 +33,61 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.UIManager;
+import javax.swing.border.Border;
+import javax.swing.plaf.BorderUIResource;
+import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.metal.MetalLookAndFeel;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
-/** Small helper methods used by all the screens. */
+/** Colours, fonts and small helper methods shared by all the screens. */
 public class UI {
 
-    public static final Color BLUE = new Color(30, 74, 128);
+    // ---------------- colours ----------------
+    public static final Color NAVY = new Color(23, 43, 77);          // sidebar, login panel
+    public static final Color NAVY_LIGHT = new Color(44, 70, 115);   // selected menu item
+    public static final Color BLUE = new Color(37, 99, 235);         // main buttons
+    public static final Color RED = new Color(220, 38, 38);          // delete / reject
+    public static final Color BACKGROUND = new Color(244, 246, 250); // page background
+    public static final Color BORDER = new Color(222, 226, 232);
+    public static final Color TEXT = new Color(30, 41, 59);
+    public static final Color MUTED = new Color(100, 116, 139);
+    public static final Color STRIPE = new Color(248, 250, 252);
+
+    public static final Font FONT = new Font("Segoe UI", Font.PLAIN, 14);
+    public static final Font BOLD = FONT.deriveFont(Font.BOLD);
+
+    /** Sets the look of the whole application. Call once at start-up. */
+    public static void applyTheme() {
+        try {
+            UIManager.put("swing.boldMetal", Boolean.FALSE);
+            UIManager.setLookAndFeel(new MetalLookAndFeel());
+        } catch (Exception e) {
+            // keep the default look
+        }
+        Object[] keys = UIManager.getLookAndFeelDefaults().keySet().toArray();   // copy first, then change
+        for (Object key : keys) {
+            if (UIManager.get(key) instanceof FontUIResource) {
+                UIManager.put(key, new FontUIResource(FONT));
+            }
+        }
+        Border field = new BorderUIResource(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+        UIManager.put("TextField.border", field);
+        UIManager.put("PasswordField.border", field);
+        UIManager.put("Panel.background", BACKGROUND);
+        UIManager.put("OptionPane.background", Color.WHITE);
+        UIManager.put("OptionPane.messageArea.background", Color.WHITE);
+        UIManager.put("ComboBox.background", Color.WHITE);
+        UIManager.put("ComboBox.selectionBackground", new Color(219, 234, 254));
+        UIManager.put("ComboBox.selectionForeground", TEXT);
+        UIManager.put("Table.selectionBackground", new Color(219, 234, 254));
+        UIManager.put("Table.selectionForeground", TEXT);
+        UIManager.put("ScrollPane.border", new BorderUIResource(BorderFactory.createEmptyBorder()));
+        UIManager.put("Viewport.background", Color.WHITE);
+    }
 
     // ---------------- error handling ----------------
 
@@ -59,12 +116,54 @@ public class UI {
     }
 
     public static void info(Component parent, String message) {
-        JOptionPane.showMessageDialog(parent, message);
+        JOptionPane.showMessageDialog(parent, message, "Done", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static boolean confirm(Component parent, String message) {
-        return JOptionPane.showConfirmDialog(parent, message, "Confirm", JOptionPane.YES_NO_OPTION)
+        return JOptionPane.showConfirmDialog(parent, message, "Please confirm", JOptionPane.YES_NO_OPTION)
                 == JOptionPane.YES_OPTION;
+    }
+
+    // ---------------- buttons ----------------
+
+    /** Main action (blue). */
+    public static JButton primary(String text) {
+        return button(text, BLUE, Color.WHITE, null);
+    }
+
+    /** Dangerous action like Delete or Reject (red). */
+    public static JButton danger(String text) {
+        return button(text, RED, Color.WHITE, null);
+    }
+
+    /** Less important action (white with a border). */
+    public static JButton secondary(String text) {
+        return button(text, Color.WHITE, TEXT, BORDER);
+    }
+
+    private static JButton button(String text, Color background, Color foreground, Color line) {
+        JButton b = new JButton(text);
+        b.setFont(BOLD);
+        b.setBackground(background);
+        b.setForeground(foreground);
+        b.setFocusPainted(false);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Border padding = BorderFactory.createEmptyBorder(8, 16, 8, 16);
+        b.setBorder(line == null ? padding : BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(line), BorderFactory.createEmptyBorder(7, 15, 7, 15)));
+        Color hover = line == null ? background.darker() : new Color(241, 245, 249);
+        b.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                b.setBackground(hover);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                b.setBackground(background);
+            }
+        });
+        return b;
     }
 
     // ---------------- tables ----------------
@@ -79,12 +178,89 @@ public class UI {
         };
     }
 
+    /** A styled table: striped rows, coloured "Status" column, message when empty. */
     public static JTable table(DefaultTableModel model) {
-        JTable table = new JTable(model);
-        table.setRowHeight(24);
+        JTable table = new JTable(model) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (getRowCount() == 0) {
+                    g.setColor(MUTED);
+                    g.setFont(FONT);
+                    String msg = "Nothing here yet";
+                    g.drawString(msg, (getWidth() - g.getFontMetrics().stringWidth(msg)) / 2, 60);
+                }
+            }
+        };
+        table.setRowHeight(32);
+        table.setFillsViewportHeight(true);
+        table.setShowVerticalLines(false);
+        table.setGridColor(new Color(237, 240, 244));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setDefaultRenderer(Object.class, new CellRenderer());
         table.getTableHeader().setReorderingAllowed(false);
+        table.getTableHeader().setDefaultRenderer(new HeaderRenderer());
+        table.getTableHeader().setPreferredSize(new Dimension(10, 36));
         return table;
+    }
+
+    /** Draws normal cells, with the Status column in colour. */
+    private static class CellRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                       boolean focus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, selected, false, row, column);
+            setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+            setFont(FONT);
+            setForeground(TEXT);
+            if (!selected) {
+                setBackground(row % 2 == 0 ? Color.WHITE : STRIPE);
+            }
+            if ("Status".equals(table.getColumnName(column)) && value != null) {
+                setForeground(statusColor(value.toString()));
+                setFont(BOLD);
+            }
+            return this;
+        }
+    }
+
+    /** Draws the column titles. */
+    private static class HeaderRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                       boolean focus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, false, false, row, column);
+            setFont(BOLD);
+            setForeground(MUTED);
+            setBackground(new Color(241, 245, 249));
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER), BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+            return this;
+        }
+    }
+
+    /** Amber = waiting, blue = in progress, green = done, red = rejected / overdue. */
+    public static Color statusColor(String status) {
+        switch (status) {
+            case "Pending":
+            case "Pending Approval":
+            case "Requested":
+            case "Reported":
+                return new Color(180, 83, 9);
+            case "Approved":
+            case "On loan":
+                return new Color(29, 78, 216);
+            case "Issued":
+            case "Shipped":
+            case "Replaced":
+            case "Returned":
+                return new Color(21, 128, 61);
+            case "Rejected":
+            case "OVERDUE":
+                return new Color(185, 28, 28);
+            default:
+                return TEXT;
+        }
     }
 
     /** The selected row's index, or an error message if nothing is selected. */
@@ -177,17 +353,42 @@ public class UI {
 
     // ---------------- layout ----------------
 
+    /** A white box with a thin border. */
+    public static JPanel card(JComponent content) {
+        JPanel card = new JPanel(new BorderLayout());
+        card.setBackground(Color.WHITE);
+        card.setBorder(BorderFactory.createLineBorder(BORDER));
+        card.add(content, BorderLayout.CENTER);
+        return card;
+    }
+
+    public static JLabel heading(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(FONT.deriveFont(Font.BOLD, 22f));
+        label.setForeground(TEXT);
+        return label;
+    }
+
+    public static JLabel small(String text) {
+        JLabel label = new JLabel(text);
+        label.setForeground(MUTED);
+        return label;
+    }
+
     /** A form with labels on the left and fields on the right: form("Name:", nameField, ...). */
     public static JPanel form(Object... labelsAndFields) {
         JPanel panel = new JPanel(new GridBagLayout());
+        panel.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
-        c.insets = new Insets(4, 4, 4, 4);
+        c.insets = new Insets(5, 0, 5, 8);
         c.fill = GridBagConstraints.HORIZONTAL;
         for (int i = 0; i < labelsAndFields.length; i += 2) {
             c.gridy = i / 2;
             c.gridx = 0;
             c.weightx = 0;
-            panel.add(new JLabel((String) labelsAndFields[i]), c);
+            JLabel label = new JLabel((String) labelsAndFields[i]);
+            label.setForeground(MUTED);
+            panel.add(label, c);
             c.gridx = 1;
             c.weightx = 1;
             panel.add((Component) labelsAndFields[i + 1], c);
@@ -195,67 +396,102 @@ public class UI {
         return panel;
     }
 
-    /** Standard CRUD screen: table in the middle, form and buttons on the right. */
+    /** Standard CRUD page: table on the left, a "Details" card with the form and buttons on the right. */
     public static JPanel crudPanel(String title, JTable table, JPanel form, JButton... buttons) {
-        JPanel buttonGrid = new JPanel(new GridLayout(0, 2, 6, 6));
+        JPanel buttonGrid = new JPanel(new GridLayout(0, 2, 8, 8));
+        buttonGrid.setOpaque(false);
         for (JButton b : buttons) {
             buttonGrid.add(b);
         }
-        JPanel side = new JPanel(new BorderLayout(0, 10));
-        form.setBorder(BorderFactory.createTitledBorder("Details"));
-        side.add(form, BorderLayout.NORTH);
-        side.add(buttonGrid, BorderLayout.CENTER);
-        JPanel east = new JPanel(new BorderLayout());
-        east.add(side, BorderLayout.NORTH);
-        east.setPreferredSize(new java.awt.Dimension(340, 10));
+        JLabel details = new JLabel("Details");
+        details.setFont(BOLD.deriveFont(16f));
+        JPanel inside = new JPanel(new BorderLayout(0, 12));
+        inside.setOpaque(false);
+        inside.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        inside.add(details, BorderLayout.NORTH);
+        inside.add(form, BorderLayout.CENTER);
+        inside.add(buttonGrid, BorderLayout.SOUTH);
+        JPanel side = new JPanel(new BorderLayout());
+        side.setOpaque(false);
+        side.add(card(inside), BorderLayout.NORTH);
+        side.setPreferredSize(new Dimension(360, 10));
 
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        panel.add(heading(title), BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        panel.add(east, BorderLayout.EAST);
-        return panel;
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(heading(title), BorderLayout.NORTH);
+        header.add(small("Click a row to edit it, or fill in the form and press Add."), BorderLayout.SOUTH);
+
+        JPanel page = page();
+        page.add(header, BorderLayout.NORTH);
+        page.add(card(new JScrollPane(table)), BorderLayout.CENTER);
+        page.add(side, BorderLayout.EAST);
+        return page;
     }
 
-    /** Request screen: optional "new request" form on top, table in the middle, buttons below. */
+    /** Request page: title and action buttons at the top, optional "new" form, then the table. */
     public static JPanel listPanel(String title, JComponent topForm, JTable table, JButton... buttons) {
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(heading(title), BorderLayout.NORTH);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        for (JButton b : buttons) {
+            actions.add(b);
+        }
+        JPanel titleBlock = new JPanel(new BorderLayout());
+        titleBlock.setOpaque(false);
+        titleBlock.add(heading(title), BorderLayout.NORTH);
+        if (buttons.length > 0) {
+            titleBlock.add(small("Select a row, then choose an action on the right."), BorderLayout.SOUTH);
+        }
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(titleBlock, BorderLayout.WEST);
+        titleRow.add(actions, BorderLayout.EAST);
+
+        JPanel top = new JPanel(new BorderLayout(0, 12));
+        top.setOpaque(false);
+        top.add(titleRow, BorderLayout.NORTH);
         if (topForm != null) {
             top.add(topForm, BorderLayout.CENTER);
         }
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        for (JButton b : buttons) {
-            bottom.add(b);
-        }
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        panel.add(bottom, BorderLayout.SOUTH);
-        return panel;
+
+        JPanel page = page();
+        page.add(top, BorderLayout.NORTH);
+        page.add(card(new JScrollPane(table)), BorderLayout.CENTER);
+        return page;
     }
 
-    /** A one-line form with a border, e.g. for "New request". */
+    /** A one-line form in a white card, e.g. for "New request". */
     public static JPanel rowForm(String title, Object... labelsAndFields) {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        panel.setBorder(BorderFactory.createTitledBorder(title));
+        JPanel fields = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        fields.setOpaque(false);
         for (Object part : labelsAndFields) {
-            panel.add(part instanceof String ? new JLabel((String) part) : (Component) part);
+            if (part instanceof String) {
+                JLabel label = new JLabel((String) part);
+                label.setForeground(MUTED);
+                fields.add(label);
+            } else {
+                fields.add((Component) part);
+            }
         }
-        return panel;
+        JLabel name = new JLabel(title);
+        name.setFont(BOLD);
+        JPanel inside = new JPanel(new BorderLayout(0, 8));
+        inside.setOpaque(false);
+        inside.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        inside.add(name, BorderLayout.NORTH);
+        inside.add(fields, BorderLayout.CENTER);
+        return card(inside);
     }
 
-    public static JLabel heading(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(new Font("SansSerif", Font.BOLD, 18));
-        label.setForeground(BLUE);
-        return label;
+    private static JPanel page() {
+        JPanel page = new JPanel(new BorderLayout(16, 16));
+        page.setBackground(BACKGROUND);
+        page.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        return page;
     }
 
     // ---------------- chart ----------------
 
-    /** A very simple bar chart drawn with Java2D. */
+    /** A simple bar chart drawn with Java2D. */
     public static class BarChart extends JPanel {
 
         private Map<String, Integer> data = new LinkedHashMap<>();
@@ -270,44 +506,100 @@ public class UI {
         }
 
         @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            int left = 50, bottom = 50, top = 30;
-            int width = getWidth() - left - 20;
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D g = (Graphics2D) graphics;
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setFont(FONT);
+            FontMetrics fm = g.getFontMetrics();
+            int left = 60, right = 30, top = 40, bottom = 60;
+            int width = getWidth() - left - right;
             int height = getHeight() - top - bottom;
             if (data.isEmpty() || width <= 0 || height <= 0) {
-                g.drawString("No data yet", getWidth() / 2 - 30, getHeight() / 2);
+                g.setColor(MUTED);
+                g.drawString("No data yet", (getWidth() - fm.stringWidth("No data yet")) / 2, getHeight() / 2);
                 return;
             }
             int max = 1;
             for (int value : data.values()) {
                 max = Math.max(max, value);
             }
+            int scale = ((max + 3) / 4) * 4;   // round up so the 4 grid lines are whole numbers
+
+            // grid lines with numbers
+            for (int i = 0; i <= 4; i++) {
+                int y = top + height - i * height / 4;
+                g.setColor(new Color(237, 240, 244));
+                g.drawLine(left, y, left + width, y);
+                g.setColor(MUTED);
+                String label = String.valueOf(scale * i / 4);
+                g.drawString(label, left - 12 - fm.stringWidth(label), y + 5);
+            }
+
+            // bars
             int slot = width / data.size();
-            int barWidth = Math.min(80, slot * 6 / 10);
+            int barWidth = Math.min(90, slot * 55 / 100);
             int x = left;
             for (Map.Entry<String, Integer> entry : data.entrySet()) {
-                int barHeight = entry.getValue() * height / max;
+                int barHeight = entry.getValue() * height / scale;
                 int barX = x + (slot - barWidth) / 2;
                 g.setColor(BLUE);
-                g.fillRect(barX, top + height - barHeight, barWidth, barHeight);
-                g.setColor(Color.DARK_GRAY);
-                g.drawString(String.valueOf(entry.getValue()), barX + barWidth / 2 - 4, top + height - barHeight - 5);
-                String label = entry.getKey().length() > 18 ? entry.getKey().substring(0, 16) + ".." : entry.getKey();
-                int labelWidth = g.getFontMetrics().stringWidth(label);
-                g.drawString(label, barX + barWidth / 2 - labelWidth / 2, top + height + 20);
+                g.fillRoundRect(barX, top + height - barHeight, barWidth, barHeight, 10, 10);
+                g.setColor(TEXT);
+                g.setFont(BOLD);
+                String value = String.valueOf(entry.getValue());
+                g.drawString(value, barX + (barWidth - g.getFontMetrics().stringWidth(value)) / 2,
+                        top + height - barHeight - 8);
+                g.setFont(FONT);
+                g.setColor(MUTED);
+                String label = entry.getKey().length() > 22 ? entry.getKey().substring(0, 20) + ".." : entry.getKey();
+                g.drawString(label, barX + (barWidth - fm.stringWidth(label)) / 2, top + height + 24);
                 x += slot;
             }
+            g.setColor(BORDER);
+            g.setStroke(new BasicStroke(1.5f));
             g.drawLine(left, top + height, left + width, top + height);
         }
     }
 
-    /** A tab that shows one bar chart with a title. */
+    /** A page that shows one bar chart. */
     public static JPanel chartPanel(String title, BarChart chart) {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        panel.add(heading(title), BorderLayout.NORTH);
-        panel.add(chart, BorderLayout.CENTER);
-        return panel;
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(heading(title), BorderLayout.NORTH);
+        header.add(small("Updated every time you open this page."), BorderLayout.SOUTH);
+        JPanel page = page();
+        page.add(header, BorderLayout.NORTH);
+        page.add(card(chart), BorderLayout.CENTER);
+        return page;
+    }
+
+    // ---------------- sidebar ----------------
+
+    /** A menu button for the left sidebar. */
+    public static JButton navButton(String text) {
+        JButton b = new JButton(text);
+        b.setFont(FONT.deriveFont(15f));
+        b.setForeground(new Color(203, 213, 225));
+        b.setBackground(NAVY);
+        b.setHorizontalAlignment(SwingConstants.LEFT);
+        b.setFocusPainted(false);
+        b.setBorder(BorderFactory.createEmptyBorder(12, 24, 12, 16));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return b;
+    }
+
+    /** Highlights the selected sidebar button. */
+    public static void setNavSelected(JButton b, boolean selected) {
+        b.setBackground(selected ? NAVY_LIGHT : NAVY);
+        b.setForeground(selected ? Color.WHITE : new Color(203, 213, 225));
+        b.setFont(selected ? BOLD.deriveFont(15f) : FONT.deriveFont(15f));
+        b.setBorder(selected
+                ? BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, BLUE),
+                        BorderFactory.createEmptyBorder(12, 20, 12, 16))
+                : BorderFactory.createEmptyBorder(12, 24, 12, 16));
     }
 }

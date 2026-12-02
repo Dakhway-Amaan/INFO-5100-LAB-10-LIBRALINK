@@ -39,10 +39,10 @@ public class BookPanel extends JPanel {
             }
         });
 
-        JButton add = new JButton("Add");
-        JButton update = new JButton("Update");
-        JButton delete = new JButton("Delete");
-        JButton clear = new JButton("Clear");
+        JButton add = UI.primary("Add");
+        JButton update = UI.secondary("Update");
+        JButton delete = UI.danger("Delete");
+        JButton clear = UI.secondary("Clear");
 
         add.addActionListener(e -> UI.run(this, () -> {
             bookDAO.insert(readForm(0));

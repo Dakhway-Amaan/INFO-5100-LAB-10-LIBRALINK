@@ -3,7 +3,6 @@ package libralink.ui;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -47,11 +46,11 @@ public class LibraryAdminFrame extends BaseFrame {
     }
 
     @Override
-    protected void addTabs(JTabbedPane tabs) {
-        tabs.addTab("Books", bookPanel);
-        tabs.addTab("Librarians & Patrons", peopleTab());
-        tabs.addTab("Purchase Orders", ordersTab());
-        tabs.addTab("Reports", UI.chartPanel("Most borrowed books", chart));
+    protected void addPages() {
+        addPage("Books", bookPanel);
+        addPage("Librarians & Patrons", peopleTab());
+        addPage("Purchase Orders", ordersTab());
+        addPage("Reports", UI.chartPanel("Most borrowed books", chart));
     }
 
     @Override
@@ -91,9 +90,9 @@ public class LibraryAdminFrame extends BaseFrame {
                 roleCombo.setSelectedItem(peopleTable.getValueAt(row, 3));
             }
         });
-        JButton add = new JButton("Add");
-        JButton update = new JButton("Update");
-        JButton delete = new JButton("Delete");
+        JButton add = UI.primary("Add");
+        JButton update = UI.secondary("Update");
+        JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
             userDAO.insert(readPerson(0));
             refresh();
@@ -126,8 +125,8 @@ public class LibraryAdminFrame extends BaseFrame {
     // ---------------- Purchase orders ----------------
 
     private JPanel ordersTab() {
-        JButton approve = new JButton("Approve");
-        JButton reject = new JButton("Reject");
+        JButton approve = UI.primary("Approve");
+        JButton reject = UI.danger("Reject");
         approve.addActionListener(e -> UI.run(this, () -> {
             requestDAO.approvePurchase(orders.get(UI.selectedRow(orderTable)));
             refresh();

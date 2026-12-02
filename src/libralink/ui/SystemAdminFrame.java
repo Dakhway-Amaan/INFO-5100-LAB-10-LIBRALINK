@@ -5,7 +5,6 @@ import java.util.Map;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -57,11 +56,11 @@ public class SystemAdminFrame extends BaseFrame {
     }
 
     @Override
-    protected void addTabs(JTabbedPane tabs) {
-        tabs.addTab("Networks", networksTab());
-        tabs.addTab("Enterprises", enterprisesTab());
-        tabs.addTab("Users", usersTab());
-        tabs.addTab("Reports", UI.chartPanel("Work requests by type", chart));
+    protected void addPages() {
+        addPage("Networks", networksTab());
+        addPage("Enterprises", enterprisesTab());
+        addPage("Users", usersTab());
+        addPage("Reports", UI.chartPanel("Work requests by type", chart));
     }
 
     @Override
@@ -103,9 +102,9 @@ public class SystemAdminFrame extends BaseFrame {
                 networkCity.setText(networkTable.getValueAt(row, 2).toString());
             }
         });
-        JButton add = new JButton("Add");
-        JButton update = new JButton("Update");
-        JButton delete = new JButton("Delete");
+        JButton add = UI.primary("Add");
+        JButton update = UI.secondary("Update");
+        JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
             networkDAO.insert(new Network(0, UI.text(networkName, "Name"), UI.text(networkCity, "City")));
             refresh();
@@ -140,9 +139,9 @@ public class SystemAdminFrame extends BaseFrame {
                 UI.selectLabel(enterpriseNetwork, enterpriseTable.getValueAt(row, 3));
             }
         });
-        JButton add = new JButton("Add");
-        JButton update = new JButton("Update");
-        JButton delete = new JButton("Delete");
+        JButton add = UI.primary("Add");
+        JButton update = UI.secondary("Update");
+        JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
             enterpriseDAO.insert(readEnterprise(0));
             refresh();
@@ -184,9 +183,9 @@ public class SystemAdminFrame extends BaseFrame {
                 UI.selectLabel(userEnterprise, userTable.getValueAt(row, 4));
             }
         });
-        JButton add = new JButton("Add");
-        JButton update = new JButton("Update");
-        JButton delete = new JButton("Delete");
+        JButton add = UI.primary("Add");
+        JButton update = UI.secondary("Update");
+        JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
             userDAO.insert(readUser(0));
             refresh();

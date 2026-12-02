@@ -5,7 +5,6 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -69,12 +68,12 @@ public class LibrarianFrame extends BaseFrame {
     }
 
     @Override
-    protected void addTabs(JTabbedPane tabs) {
-        tabs.addTab("Holds", holdsTab());
-        tabs.addTab("Loans", loansTab());
-        tabs.addTab("Inter-Library Loans", illTab());
-        tabs.addTab("Purchase Orders", ordersTab());
-        tabs.addTab("Damaged Books", damagedTab());
+    protected void addPages() {
+        addPage("Holds", holdsTab());
+        addPage("Loans", loansTab());
+        addPage("Inter-Library Loans", illTab());
+        addPage("Purchase Orders", ordersTab());
+        addPage("Damaged Books", damagedTab());
     }
 
     @Override
@@ -156,8 +155,8 @@ public class LibrarianFrame extends BaseFrame {
     // ---------------- Holds ----------------
 
     private JPanel holdsTab() {
-        JButton issue = new JButton("Issue Book");
-        JButton reject = new JButton("Reject");
+        JButton issue = UI.primary("Issue Book");
+        JButton reject = UI.danger("Reject");
         issue.addActionListener(e -> UI.run(this, () -> {
             requestDAO.issueHold(holds.get(UI.selectedRow(holdTable)));
             refresh();
@@ -174,7 +173,7 @@ public class LibrarianFrame extends BaseFrame {
     // ---------------- Loans ----------------
 
     private JPanel loansTab() {
-        JButton returnBook = new JButton("Return Book");
+        JButton returnBook = UI.primary("Return Book");
         returnBook.addActionListener(e -> UI.run(this, () -> {
             loanDAO.returnBook(loans.get(UI.selectedRow(loanTable)));
             refresh();
@@ -187,7 +186,7 @@ public class LibrarianFrame extends BaseFrame {
 
     private JPanel illTab() {
         illLibrary.addActionListener(e -> UI.run(this, this::loadIllBooks));
-        JButton send = new JButton("Send Request");
+        JButton send = UI.primary("Send Request");
         send.addActionListener(e -> UI.run(this, () -> {
             requestDAO.requestIll(user, UI.selectedItemId(illBook, "book"),
                     UI.selectedItemId(illLibrary, "library"), UI.number(illQty, "Quantity"), illNote.getText().trim());
@@ -195,8 +194,8 @@ public class LibrarianFrame extends BaseFrame {
             refresh();
             UI.info(this, "Request sent to the other library.");
         }));
-        JButton approve = new JButton("Approve (lend our books)");
-        JButton reject = new JButton("Reject");
+        JButton approve = UI.primary("Approve (lend our books)");
+        JButton reject = UI.danger("Reject");
         approve.addActionListener(e -> UI.run(this, () -> {
             WorkRequest r = selectedIncomingIll();
             requestDAO.approveIll(r);
@@ -225,7 +224,7 @@ public class LibrarianFrame extends BaseFrame {
     // ---------------- Purchase orders ----------------
 
     private JPanel ordersTab() {
-        JButton send = new JButton("Send Order");
+        JButton send = UI.primary("Send Order");
         send.addActionListener(e -> UI.run(this, () -> {
             requestDAO.requestPurchase(user, UI.selectedItemId(orderBook, "book"),
                     UI.number(orderQty, "Quantity"), orderNote.getText().trim());
@@ -233,7 +232,7 @@ public class LibrarianFrame extends BaseFrame {
             refresh();
             UI.info(this, "Order sent. Your Library Admin must approve it first.");
         }));
-        JButton delete = new JButton("Delete Order");
+        JButton delete = UI.danger("Delete Order");
         delete.addActionListener(e -> UI.run(this, () -> {
             WorkRequest r = orders.get(UI.selectedRow(orderTable));
             if (!r.getStatus().equals("Pending Approval")) {
@@ -253,7 +252,7 @@ public class LibrarianFrame extends BaseFrame {
     // ---------------- Damaged books ----------------
 
     private JPanel damagedTab() {
-        JButton report = new JButton("Report Damaged");
+        JButton report = UI.primary("Report Damaged");
         report.addActionListener(e -> UI.run(this, () -> {
             requestDAO.reportDamaged(user, UI.selectedItemId(damagedBook, "book"),
                     UI.selectedItemId(damagedDistributor, "distributor"), UI.number(damagedQty, "Quantity"),

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 import libralink.dao.WorkRequestDAO;
@@ -37,11 +36,11 @@ public class DistributorAdminFrame extends BaseFrame {
     }
 
     @Override
-    protected void addTabs(JTabbedPane tabs) {
-        tabs.addTab("Inventory", inventoryPanel);
-        tabs.addTab("Purchase Orders", ordersTab());
-        tabs.addTab("Damaged Returns", damagedTab());
-        tabs.addTab("Reports", UI.chartPanel("Purchase orders by status", chart));
+    protected void addPages() {
+        addPage("Inventory", inventoryPanel);
+        addPage("Purchase Orders", ordersTab());
+        addPage("Damaged Returns", damagedTab());
+        addPage("Reports", UI.chartPanel("Purchase orders by status", chart));
     }
 
     @Override
@@ -72,7 +71,7 @@ public class DistributorAdminFrame extends BaseFrame {
     }
 
     private JPanel ordersTab() {
-        JButton ship = new JButton("Ship Order");
+        JButton ship = UI.primary("Ship Order");
         ship.addActionListener(e -> UI.run(this, () -> {
             requestDAO.shipPurchase(orders.get(UI.selectedRow(orderTable)));
             refresh();
@@ -82,7 +81,7 @@ public class DistributorAdminFrame extends BaseFrame {
     }
 
     private JPanel damagedTab() {
-        JButton replace = new JButton("Send Replacement");
+        JButton replace = UI.primary("Send Replacement");
         replace.addActionListener(e -> UI.run(this, () -> {
             requestDAO.replaceDamaged(damaged.get(UI.selectedRow(damagedTable)));
             refresh();
