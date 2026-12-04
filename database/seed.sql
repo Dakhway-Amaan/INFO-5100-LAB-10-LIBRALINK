@@ -9,15 +9,16 @@ INSERT INTO enterprise (id, name, type, network_id) VALUES
  (2, 'University Library',  'Library',     1),
  (3, 'BookHub Distributor', 'Distributor', 1);
 
+-- Passwords are stored as SHA-256 hashes (admin / admin, everyone else / 1234)
 INSERT INTO user_account (id, username, password, full_name, role, enterprise_id) VALUES
- (1, 'admin',        'admin', 'Sam System',  'System Admin',      NULL),
- (2, 'libadmin',     '1234',  'Lena Lopez',  'Library Admin',     1),
- (3, 'uniadmin',     '1234',  'Umar Khan',   'Library Admin',     2),
- (4, 'distadmin',    '1234',  'Dana Brooks', 'Distributor Admin', 3),
- (5, 'librarian',    '1234',  'Liam Carter', 'Librarian',         1),
- (6, 'unilibrarian', '1234',  'Uma Patel',   'Librarian',         2),
- (7, 'patron',       '1234',  'Priya Nair',  'Patron',            1),
- (8, 'patron2',      '1234',  'Peter Smith', 'Patron',            1);
+ (1, 'admin',        SHA2('admin', 256), 'Sam System',  'System Admin',      NULL),
+ (2, 'libadmin',     SHA2('1234', 256),  'Lena Lopez',  'Library Admin',     1),
+ (3, 'uniadmin',     SHA2('1234', 256),  'Umar Khan',   'Library Admin',     2),
+ (4, 'distadmin',    SHA2('1234', 256),  'Dana Brooks', 'Distributor Admin', 3),
+ (5, 'librarian',    SHA2('1234', 256),  'Liam Carter', 'Librarian',         1),
+ (6, 'unilibrarian', SHA2('1234', 256),  'Uma Patel',   'Librarian',         2),
+ (7, 'patron',       SHA2('1234', 256),  'Priya Nair',  'Patron',            1),
+ (8, 'patron2',      SHA2('1234', 256),  'Peter Smith', 'Patron',            1);
 
 INSERT INTO book (id, isbn, title, author, price, quantity, enterprise_id) VALUES
  -- City Public Library
@@ -51,6 +52,9 @@ INSERT INTO loan (book_id, patron_id, issue_date, due_date, return_date) VALUES
  (1, 7, CURDATE() - INTERVAL 5 DAY,   CURDATE() + INTERVAL 9 DAY,   NULL),
  (2, 8, CURDATE() - INTERVAL 10 DAY,  CURDATE() + INTERVAL 4 DAY,   NULL),
  (4, 7, CURDATE() - INTERVAL 25 DAY,  CURDATE() - INTERVAL 11 DAY,  NULL);
+
+-- Loan 5 came back 6 days late: $3.00 fine, not paid yet
+UPDATE loan SET fine_amount = 3.00 WHERE id = 5;
 
 -- One open request of each kind, ready for the demo
 INSERT INTO work_request (type, status, sender_id, from_enterprise_id, to_enterprise_id, book_id, quantity, message) VALUES

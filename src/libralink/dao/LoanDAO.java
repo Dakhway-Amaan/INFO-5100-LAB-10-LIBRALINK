@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,8 @@ public class LoanDAO implements DAO<Loan> {
                     list.add(new Loan(rs.getInt("id"), rs.getInt("book_id"), rs.getString("title"),
                             rs.getInt("patron_id"), rs.getString("full_name"),
                             rs.getDate("issue_date").toLocalDate(), rs.getDate("due_date").toLocalDate(),
-                            returned == null ? null : returned.toLocalDate()));
+                            returned == null ? null : returned.toLocalDate(),
+                            rs.getDouble("fine_amount"), rs.getBoolean("fine_paid")));
                 }
             }
         }
@@ -63,13 +65,15 @@ public class LoanDAO implements DAO<Loan> {
         }
     }
 
-    /** Saves the return date of a loan. */
+    /** Saves the return date and fine of a loan. */
     @Override
     public void update(Loan l) throws SQLException {
         try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
-                "UPDATE loan SET return_date = ? WHERE id = ?")) {
+                "UPDATE loan SET return_date = ?, fine_amount = ?, fine_paid = ? WHERE id = ?")) {
             ps.setDate(1, l.getReturnDate() == null ? null : Date.valueOf(l.getReturnDate()));
-            ps.setInt(2, l.getId());
+            ps.setDouble(2, l.getFineAmount());
+            ps.setBoolean(3, l.isFinePaid());
+            ps.setInt(4, l.getId());
             ps.executeUpdate();
         }
     }
@@ -82,16 +86,65 @@ public class LoanDAO implements DAO<Loan> {
         }
     }
 
-    /** Book comes back: set the return date and put the copy back on the shelf. */
-    public void returnBook(Loan loan) throws SQLException {
-        if (loan.getReturnDate() != null) {
-            throw new IllegalStateException("This book has already been returned.");
+    /** Lends a book: one copy leaves the shelf and a 14-day loan is created. */
+    public void issueBook(int bookId, int patronId) throws SQLException {
+        if (hasUnpaidFine(patronId)) {
+            throw new IllegalStateException("This patron has an unpaid fine. They must pay it before borrowing again.");
         }
         DBConnection.transaction(() -> {
-            update(new Loan(loan.getId(), loan.getBookId(), loan.getBookTitle(), loan.getPatronId(),
-                    loan.getPatronName(), loan.getIssueDate(), loan.getDueDate(), LocalDate.now()));
-            new BookDAO().changeQuantity(loan.getBookId(), 1);
+            new BookDAO().changeQuantity(bookId, -1);
+            insert(new Loan(0, bookId, null, patronId, null, LocalDate.now(),
+                    LocalDate.now().plusDays(Loan.LOAN_DAYS), null, 0, false));
         });
+    }
+
+    /** Book comes back: set the return date, add a fine if late, put the copy back on the shelf. */
+    public double returnBook(Loan loan) throws SQLException {
+        long daysLate = ChronoUnit.DAYS.between(loan.getDueDate(), LocalDate.now());
+        double fine = daysLate > 0 ? daysLate * Loan.FINE_PER_DAY : 0;
+        DBConnection.transaction(() -> {
+            try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
+                    "UPDATE loan SET return_date = ?, fine_amount = ? WHERE id = ? AND return_date IS NULL")) {
+                ps.setDate(1, Date.valueOf(LocalDate.now()));
+                ps.setDouble(2, fine);
+                ps.setInt(3, loan.getId());
+                if (ps.executeUpdate() == 0) {
+                    throw new IllegalStateException("This book has already been returned.");
+                }
+            }
+            new BookDAO().changeQuantity(loan.getBookId(), 1);
+            // close the hold that this loan came from (walk-in loans have no hold, so nothing changes)
+            try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
+                    "UPDATE work_request SET status = 'Returned' WHERE type = 'Hold' AND status = 'Issued' "
+                    + "AND sender_id = ? AND book_id = ? ORDER BY id LIMIT 1")) {
+                ps.setInt(1, loan.getPatronId());
+                ps.setInt(2, loan.getBookId());
+                ps.executeUpdate();
+            }
+        });
+        return fine;
+    }
+
+    /** Marks the fine of a loan as paid. */
+    public void payFine(Loan loan) throws SQLException {
+        try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
+                "UPDATE loan SET fine_paid = TRUE WHERE id = ? AND fine_amount > 0 AND fine_paid = FALSE")) {
+            ps.setInt(1, loan.getId());
+            if (ps.executeUpdate() == 0) {
+                throw new IllegalStateException("This loan has no unpaid fine.");
+            }
+        }
+    }
+
+    public boolean hasUnpaidFine(int patronId) throws SQLException {
+        try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
+                "SELECT COUNT(*) FROM loan WHERE patron_id = ? AND fine_amount > 0 AND fine_paid = FALSE")) {
+            ps.setInt(1, patronId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1) > 0;
+            }
+        }
     }
 
     /** For the chart: how many times each book of a library was borrowed. */

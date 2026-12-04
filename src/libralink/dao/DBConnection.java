@@ -8,7 +8,7 @@ import java.sql.SQLException;
 public class DBConnection {
 
     private static final String URL =
-            "jdbc:mysql://localhost:3307/libralink?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+            "jdbc:mysql://localhost:3307/libralink?useSSL=false&allowPublicKeyRetrieval=true";
     private static final String USER = "libralink";
     private static final String PASSWORD = "libralink123";
 
@@ -29,6 +29,10 @@ public class DBConnection {
     /** Runs several SQL statements together: either all of them are saved, or none. */
     public static void transaction(Work work) throws SQLException {
         Connection c = getConnection();
+        if (!c.getAutoCommit()) {      // already inside a transaction: just join it
+            work.run();
+            return;
+        }
         c.setAutoCommit(false);
         try {
             work.run();

@@ -22,7 +22,7 @@ CREATE TABLE enterprise (
 CREATE TABLE user_account (
     id             INT AUTO_INCREMENT PRIMARY KEY,
     username       VARCHAR(50)  NOT NULL UNIQUE,
-    password       VARCHAR(50)  NOT NULL,
+    password       CHAR(64)     NOT NULL,       -- SHA-256 hash, never the plain password
     full_name      VARCHAR(100) NOT NULL,
     role           VARCHAR(30)  NOT NULL,       -- System Admin, Library Admin, Distributor Admin, Librarian, Patron
     enterprise_id  INT NULL,                    -- NULL only for the System Admin
@@ -51,6 +51,8 @@ CREATE TABLE loan (
     issue_date   DATE NOT NULL,
     due_date     DATE NOT NULL,
     return_date  DATE NULL,
+    fine_amount  DECIMAL(8,2) NOT NULL DEFAULT 0,   -- $0.50 per day late, set when the book is returned
+    fine_paid    BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (book_id)   REFERENCES book(id),
     FOREIGN KEY (patron_id) REFERENCES user_account(id)
 );

@@ -15,7 +15,7 @@ public class User {
 
     private int id;
     private String username;
-    private String password;
+    private String password;         // from the database: SHA-256 hash; from a form: the typed password
     private String fullName;
     private String role;
     private Integer enterpriseId;     // null for the System Admin

@@ -35,8 +35,15 @@ public class PatronFrame extends BaseFrame {
     private List<WorkRequest> holds = new ArrayList<>();
 
     // My loans
-    private final DefaultTableModel loanModel = UI.model("ID", "Book", "Issued", "Due", "Returned", "Status");
+    private final DefaultTableModel loanModel = UI.model("ID", "Book", "Issued", "Due", "Returned", "Status", "Fine");
     private final JTable loanTable = UI.table(loanModel);
+    private List<Loan> loans = new ArrayList<>();
+
+    // Home page cards
+    private final UI.StatCard booksOut = new UI.StatCard("Books I have", UI.BLUE);
+    private final UI.StatCard overdue = new UI.StatCard("Overdue", UI.RED);
+    private final UI.StatCard pendingHolds = new UI.StatCard("Holds waiting", UI.AMBER);
+    private final UI.StatCard finesDue = new UI.StatCard("Fines to pay", UI.GREEN);
 
     public PatronFrame(User user) {
         super(user);
@@ -45,9 +52,14 @@ public class PatronFrame extends BaseFrame {
 
     @Override
     protected void addPages() {
+        addPage("Home", UI.dashboard("Welcome, " + user.getFullName(),
+                "<b>Search</b> for a book and place a <b>hold</b>; the librarian will issue it to you. "
+                + "Books are lent for " + Loan.LOAN_DAYS + " days. Late returns cost "
+                + UI.dollars(Loan.FINE_PER_DAY) + " per day, and you cannot borrow again until fines are paid.",
+                booksOut, overdue, pendingHolds, finesDue));
         addPage("Search Books", catalogTab());
         addPage("My Holds", holdsTab());
-        addPage("My Loans", UI.listPanel("My loans", null, loanTable));
+        addPage("My Loans", loansTab());
     }
 
     @Override
@@ -64,11 +76,51 @@ public class PatronFrame extends BaseFrame {
                 r.getRequestDate() == null ? "" : r.getRequestDate().toLocalDate()});
         }
 
+        loans = loanDAO.getByPatron(user.getId());
         loanModel.setRowCount(0);
-        for (Loan l : loanDAO.getByPatron(user.getId())) {
+        int out = 0;
+        int late = 0;
+        double fines = 0;
+        for (Loan l : loans) {
             loanModel.addRow(new Object[]{l.getId(), l.getBookTitle(), l.getIssueDate(), l.getDueDate(),
-                l.getReturnDate() == null ? "-" : l.getReturnDate(), l.getStatus()});
+                l.getReturnDate() == null ? "-" : l.getReturnDate(), l.getStatus(), l.getFineText()});
+            if (l.getReturnDate() == null) {
+                out++;
+            }
+            if (l.getStatus().equals("OVERDUE")) {
+                late++;
+            }
+            if (l.hasUnpaidFine()) {
+                fines += l.getFineAmount();
+            }
         }
+
+        int waiting = 0;
+        for (WorkRequest r : holds) {
+            if (r.getStatus().equals("Pending")) {
+                waiting++;
+            }
+        }
+        booksOut.setValue(out);
+        overdue.setValue(late);
+        pendingHolds.setValue(waiting);
+        finesDue.setValue(UI.dollars(fines));
+    }
+
+    private JPanel loansTab() {
+        JButton pay = UI.primary("Pay Fine");
+        pay.addActionListener(e -> UI.run(this, () -> {
+            Loan loan = loans.get(UI.selectedRow(loanTable));
+            if (!loan.hasUnpaidFine()) {
+                throw new IllegalStateException("This loan has no unpaid fine.");
+            }
+            if (UI.confirm(this, "Pay the fine of " + UI.dollars(loan.getFineAmount()) + "?")) {
+                loanDAO.payFine(loan);
+                refresh();
+                UI.info(this, "Fine paid. Thank you!");
+            }
+        }));
+        return UI.listPanel("My loans", null, loanTable, pay);
     }
 
     private JPanel catalogTab() {

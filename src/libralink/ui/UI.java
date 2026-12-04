@@ -50,6 +50,8 @@ public class UI {
     public static final Color NAVY_LIGHT = new Color(44, 70, 115);   // selected menu item
     public static final Color BLUE = new Color(37, 99, 235);         // main buttons
     public static final Color RED = new Color(220, 38, 38);          // delete / reject
+    public static final Color GREEN = new Color(22, 163, 74);
+    public static final Color AMBER = new Color(217, 119, 6);
     public static final Color BACKGROUND = new Color(244, 246, 250); // page background
     public static final Color BORDER = new Color(222, 226, 232);
     public static final Color TEXT = new Color(30, 41, 59);
@@ -106,8 +108,17 @@ public class UI {
                     : "This record is used by other records, so it cannot be deleted or changed.";
             JOptionPane.showMessageDialog(parent, msg, "Not allowed", JOptionPane.WARNING_MESSAGE);
         } catch (SQLException e) {
-            JOptionPane.showMessageDialog(parent, "Database error: " + e.getMessage()
-                    + "\n\nIs MySQL running? (docker compose up -d)", "Database", JOptionPane.ERROR_MESSAGE);
+            String state = e.getSQLState() == null ? "" : e.getSQLState();
+            if (state.startsWith("08")) {                       // 08xxx = connection problems
+                JOptionPane.showMessageDialog(parent, "Cannot connect to the database.\n\n"
+                        + "Is MySQL running? (docker compose up -d)", "Database", JOptionPane.ERROR_MESSAGE);
+            } else if (state.equals("22001")) {                 // 22001 = text too long for the column
+                JOptionPane.showMessageDialog(parent, "One of the values is too long. Please make it shorter.",
+                        "Please check", JOptionPane.WARNING_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(parent, "Database error: " + e.getMessage(),
+                        "Database", JOptionPane.ERROR_MESSAGE);
+            }
         } catch (IllegalArgumentException | IllegalStateException e) {
             JOptionPane.showMessageDialog(parent, e.getMessage(), "Please check", JOptionPane.WARNING_MESSAGE);
         } catch (Exception e) {
@@ -256,6 +267,7 @@ public class UI {
             case "Returned":
                 return new Color(21, 128, 61);
             case "Rejected":
+            case "Rejected by Distributor":
             case "OVERDUE":
                 return new Color(185, 28, 28);
             default:
@@ -283,6 +295,28 @@ public class UI {
         String value = field.getText().trim();
         if (value.isEmpty()) {
             throw new IllegalArgumentException(name + " is required.");
+        }
+        return value;
+    }
+
+    /** A masked password box. When editing a user, leaving it empty keeps the old password. */
+    public static javax.swing.JPasswordField passwordField() {
+        javax.swing.JPasswordField field = new javax.swing.JPasswordField();
+        field.setToolTipText("When editing a user, leave this empty to keep the current password");
+        return field;
+    }
+
+    /** Reads a password box: required for new users, optional (null = keep) when editing. */
+    public static String password(JTextField field, boolean required) {
+        String value = field.getText().trim();
+        if (value.isEmpty()) {
+            if (required) {
+                throw new IllegalArgumentException("Password is required.");
+            }
+            return null;
+        }
+        if (value.length() < 4) {
+            throw new IllegalArgumentException("Password must be at least 4 characters.");
         }
         return value;
     }
@@ -486,6 +520,66 @@ public class UI {
         JPanel page = new JPanel(new BorderLayout(16, 16));
         page.setBackground(BACKGROUND);
         page.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
+        return page;
+    }
+
+    public static String dollars(double amount) {
+        return String.format("$%.2f", amount);
+    }
+
+    // ---------------- dashboard ----------------
+
+    /** A card on the Home page showing one number, e.g. "Holds waiting: 3". */
+    public static class StatCard extends JPanel {
+
+        private final JLabel value = new JLabel("0");
+
+        public StatCard(String title, Color accent) {
+            super(new BorderLayout(0, 6));
+            setBackground(Color.WHITE);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(BORDER),
+                            BorderFactory.createMatteBorder(4, 0, 0, 0, accent)),
+                    BorderFactory.createEmptyBorder(16, 18, 18, 18)));
+            value.setFont(FONT.deriveFont(Font.BOLD, 34f));
+            value.setForeground(TEXT);
+            add(small(title), BorderLayout.NORTH);
+            add(value, BorderLayout.CENTER);
+        }
+
+        public void setValue(Object number) {
+            value.setText(String.valueOf(number));
+        }
+    }
+
+    /** The Home page: a greeting, a row of number cards and a short tip. */
+    public static JPanel dashboard(String title, String tip, StatCard... cards) {
+        JPanel row = new JPanel(new GridLayout(1, cards.length, 16, 16));
+        row.setOpaque(false);
+        for (StatCard c : cards) {
+            row.add(c);
+        }
+        JLabel tipLabel = new JLabel("<html>" + tip + "</html>");
+        tipLabel.setForeground(TEXT);
+        JPanel tipCard = card(tipLabel);
+        tipLabel.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
+
+        JPanel body = new JPanel(new BorderLayout(0, 16));
+        body.setOpaque(false);
+        body.add(row, BorderLayout.NORTH);
+        body.add(tipCard, BorderLayout.CENTER);
+        JPanel bodyTop = new JPanel(new BorderLayout());
+        bodyTop.setOpaque(false);
+        bodyTop.add(body, BorderLayout.NORTH);
+
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(heading(title), BorderLayout.NORTH);
+        header.add(small("Here is what needs your attention today."), BorderLayout.SOUTH);
+
+        JPanel page = page();
+        page.add(header, BorderLayout.NORTH);
+        page.add(bodyTop, BorderLayout.CENTER);
         return page;
     }
 

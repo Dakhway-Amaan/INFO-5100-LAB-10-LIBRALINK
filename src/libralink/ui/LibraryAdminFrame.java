@@ -6,9 +6,13 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
+import java.util.List;
+import libralink.dao.BookDAO;
 import libralink.dao.LoanDAO;
 import libralink.dao.UserDAO;
 import libralink.dao.WorkRequestDAO;
+import libralink.model.Book;
+import libralink.model.Loan;
 import libralink.model.User;
 import libralink.model.WorkRequest;
 
@@ -26,7 +30,7 @@ public class LibraryAdminFrame extends BaseFrame {
     private final DefaultTableModel peopleModel = UI.model("ID", "Username", "Full Name", "Role");
     private final JTable peopleTable = UI.table(peopleModel);
     private final JTextField usernameField = new JTextField();
-    private final JTextField passwordField = new JTextField();
+    private final JTextField passwordField = UI.passwordField();
     private final JTextField fullNameField = new JTextField();
     private final JComboBox<String> roleCombo = new JComboBox<>(new String[]{User.LIBRARIAN, User.PATRON});
     private java.util.List<User> people = new java.util.ArrayList<>();
@@ -38,6 +42,13 @@ public class LibraryAdminFrame extends BaseFrame {
     private java.util.List<WorkRequest> orders = new java.util.ArrayList<>();
 
     private final UI.BarChart chart = new UI.BarChart();
+    private final BookDAO bookDAO = new BookDAO();
+
+    // Home page cards
+    private final UI.StatCard titleCount = new UI.StatCard("Book titles", UI.BLUE);
+    private final UI.StatCard copyCount = new UI.StatCard("Copies on the shelf", UI.GREEN);
+    private final UI.StatCard ordersWaiting = new UI.StatCard("Orders waiting for you", UI.AMBER);
+    private final UI.StatCard unpaidFines = new UI.StatCard("Unpaid fines", UI.RED);
 
     public LibraryAdminFrame(User user) {
         super(user);
@@ -47,6 +58,10 @@ public class LibraryAdminFrame extends BaseFrame {
 
     @Override
     protected void addPages() {
+        addPage("Home", UI.dashboard("Welcome, " + user.getFullName(),
+                "Approve or reject the <b>purchase orders</b> your librarians send, keep the <b>book list</b> "
+                + "up to date and manage your <b>librarians and patrons</b>.",
+                titleCount, copyCount, ordersWaiting, unpaidFines));
         addPage("Books", bookPanel);
         addPage("Librarians & Patrons", peopleTab());
         addPage("Purchase Orders", ordersTab());
@@ -76,6 +91,29 @@ public class LibraryAdminFrame extends BaseFrame {
         }
 
         chart.setData(loanDAO.countByBook(libraryId));
+
+        // Home page numbers
+        int copies = 0;
+        List<Book> books = bookDAO.getByEnterprise(libraryId);
+        for (Book b : books) {
+            copies += b.getQuantity();
+        }
+        int waiting = 0;
+        for (WorkRequest r : orders) {
+            if (r.getStatus().equals("Pending Approval")) {
+                waiting++;
+            }
+        }
+        double fines = 0;
+        for (Loan l : loanDAO.getByLibrary(libraryId)) {
+            if (l.hasUnpaidFine()) {
+                fines += l.getFineAmount();
+            }
+        }
+        titleCount.setValue(books.size());
+        copyCount.setValue(copies);
+        ordersWaiting.setValue(waiting);
+        unpaidFines.setValue(UI.dollars(fines));
     }
 
     // ---------------- People ----------------
@@ -85,7 +123,7 @@ public class LibraryAdminFrame extends BaseFrame {
             int row = peopleTable.getSelectedRow();
             if (row >= 0) {
                 usernameField.setText(peopleTable.getValueAt(row, 1).toString());
-                passwordField.setText(people.get(row).getPassword());
+                passwordField.setText("");   // passwords are hashed; leave empty to keep the current one
                 fullNameField.setText(peopleTable.getValueAt(row, 2).toString());
                 roleCombo.setSelectedItem(peopleTable.getValueAt(row, 3));
             }
@@ -118,7 +156,7 @@ public class LibraryAdminFrame extends BaseFrame {
     }
 
     private User readPerson(int id) {
-        return new User(id, UI.text(usernameField, "Username"), UI.text(passwordField, "Password"),
+        return new User(id, UI.text(usernameField, "Username"), UI.password(passwordField, id == 0),
                 UI.text(fullNameField, "Full name"), (String) roleCombo.getSelectedItem(), libraryId, null);
     }
 

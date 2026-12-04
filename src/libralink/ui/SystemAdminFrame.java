@@ -41,7 +41,7 @@ public class SystemAdminFrame extends BaseFrame {
     private final DefaultTableModel userModel = UI.model("ID", "Username", "Full Name", "Role", "Enterprise");
     private final JTable userTable = UI.table(userModel);
     private final JTextField userUsername = new JTextField();
-    private final JTextField userPassword = new JTextField();
+    private final JTextField userPassword = UI.passwordField();
     private final JTextField userFullName = new JTextField();
     private final JComboBox<String> userRole = new JComboBox<>(User.ALL_ROLES);
     private final JComboBox<UI.Item> userEnterprise = new JComboBox<>();
@@ -51,12 +51,22 @@ public class SystemAdminFrame extends BaseFrame {
     // Reports tab
     private final UI.BarChart chart = new UI.BarChart();
 
+    // Home page cards
+    private final UI.StatCard networkCount = new UI.StatCard("Networks", UI.BLUE);
+    private final UI.StatCard enterpriseCount = new UI.StatCard("Enterprises", UI.GREEN);
+    private final UI.StatCard userCount = new UI.StatCard("User accounts", UI.AMBER);
+    private final UI.StatCard requestCount = new UI.StatCard("Work requests", UI.RED);
+
     public SystemAdminFrame(User user) {
         super(user);
     }
 
     @Override
     protected void addPages() {
+        addPage("Home", UI.dashboard("Welcome, " + user.getFullName(),
+                "You manage the whole LibraLink ecosystem: create <b>networks</b>, add <b>enterprises</b> "
+                + "(libraries and distributors) and give people <b>user accounts</b> with the right role.",
+                networkCount, enterpriseCount, userCount, requestCount));
         addPage("Networks", networksTab());
         addPage("Enterprises", enterprisesTab());
         addPage("Users", usersTab());
@@ -89,7 +99,17 @@ public class SystemAdminFrame extends BaseFrame {
                 u.getEnterpriseName() == null ? "None" : u.getEnterpriseName()});
         }
 
-        chart.setData(requestDAO.countByType());
+        Map<String, Integer> requestsByType = requestDAO.countByType();
+        chart.setData(requestsByType);
+
+        int totalRequests = 0;
+        for (int count : requestsByType.values()) {
+            totalRequests += count;
+        }
+        networkCount.setValue(networkModel.getRowCount());
+        enterpriseCount.setValue(enterpriseModel.getRowCount());
+        userCount.setValue(users.size());
+        requestCount.setValue(totalRequests);
     }
 
     // ---------------- Networks ----------------
@@ -177,7 +197,7 @@ public class SystemAdminFrame extends BaseFrame {
             int row = userTable.getSelectedRow();
             if (row >= 0) {
                 userUsername.setText(userTable.getValueAt(row, 1).toString());
-                userPassword.setText(users.get(row).getPassword());
+                userPassword.setText("");   // passwords are hashed; leave empty to keep the current one
                 userFullName.setText(userTable.getValueAt(row, 2).toString());
                 userRole.setSelectedItem(userTable.getValueAt(row, 3));
                 UI.selectLabel(userEnterprise, userTable.getValueAt(row, 4));
@@ -235,7 +255,7 @@ public class SystemAdminFrame extends BaseFrame {
         if (id == user.getId() && !role.equals(User.SYSTEM_ADMIN)) {
             throw new IllegalArgumentException("You cannot change your own role.");
         }
-        return new User(id, UI.text(userUsername, "Username"), UI.text(userPassword, "Password"),
+        return new User(id, UI.text(userUsername, "Username"), UI.password(userPassword, id == 0),
                 UI.text(userFullName, "Full name"), role, enterpriseId == 0 ? null : enterpriseId, null);
     }
 }

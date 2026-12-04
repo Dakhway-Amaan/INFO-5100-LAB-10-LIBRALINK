@@ -4,13 +4,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import libralink.model.Book;
-import libralink.model.Loan;
 import libralink.model.User;
 import libralink.model.WorkRequest;
 
@@ -151,7 +149,23 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
 
     // ===================== 1. Hold: Patron -> Librarian =====================
 
+    /**
+     * Patron asks for a book. A hold is allowed even if no copy is on the shelf right now
+     * (that is what a hold is for), but only one waiting hold per patron and book.
+     */
     public void placeHold(User patron, int bookId, String note) throws SQLException {
+        try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
+                "SELECT COUNT(*) FROM work_request WHERE type = ? AND status = 'Pending' AND sender_id = ? AND book_id = ?")) {
+            ps.setString(1, WorkRequest.HOLD);
+            ps.setInt(2, patron.getId());
+            ps.setInt(3, bookId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                if (rs.getInt(1) > 0) {
+                    throw new IllegalStateException("You already have a hold waiting for this book.");
+                }
+            }
+        }
         insert(new WorkRequest(WorkRequest.HOLD, "Pending", patron.getId(), patron.getEnterpriseId(),
                 patron.getEnterpriseId(), bookId, 1, note));
     }
@@ -160,9 +174,7 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     public void issueHold(WorkRequest r) throws SQLException {
         checkStatus(r, "Pending");
         DBConnection.transaction(() -> {
-            bookDAO.changeQuantity(r.getBookId(), -1);
-            loanDAO.insert(new Loan(0, r.getBookId(), null, r.getSenderId(), null,
-                    LocalDate.now(), LocalDate.now().plusDays(Loan.LOAN_DAYS), null));
+            loanDAO.issueBook(r.getBookId(), r.getSenderId());
             setStatus(r.getId(), "Issued");
         });
     }
@@ -198,6 +210,22 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
         });
     }
 
+    /** The borrowing library sends the copies back: its stock goes down, the lender's goes up. */
+    public void returnIll(WorkRequest r) throws SQLException {
+        checkStatus(r, "Approved");
+        Book lenderBook = bookDAO.getById(r.getBookId());
+        Book borrowerBook = bookDAO.getByIsbn(lenderBook.getIsbn(), r.getFromEnterpriseId());
+        if (borrowerBook == null || borrowerBook.getQuantity() < r.getQuantity()) {
+            throw new IllegalStateException("Not all borrowed copies are on your shelf. "
+                    + "Wait until they are returned by your patrons.");
+        }
+        DBConnection.transaction(() -> {
+            bookDAO.changeQuantity(borrowerBook.getId(), -r.getQuantity());
+            bookDAO.changeQuantity(lenderBook.getId(), r.getQuantity());
+            setStatus(r.getId(), "Returned");
+        });
+    }
+
     // ===================== 3. Purchase Order: Library -> Distributor =====================
 
     public void requestPurchase(User librarian, int distributorBookId, int quantity, String note)
@@ -223,6 +251,26 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
             bookDAO.addCopies(book, r.getFromEnterpriseId(), r.getQuantity());
             setStatus(r.getId(), "Shipped");
         });
+    }
+
+    /**
+     * Distributor turns down an approved order (e.g. not enough stock) and says why.
+     * The reason is added after the librarian's note, so nothing is lost.
+     */
+    public void rejectPurchaseByDistributor(WorkRequest r, String reason) throws SQLException {
+        checkStatus(r, "Approved");
+        String note = r.getMessage() == null || r.getMessage().isEmpty() ? "" : r.getMessage() + " | ";
+        String message = note + "Rejected: " + (reason.isEmpty() ? "no reason given" : reason);
+        if (message.length() > 255) {               // the message column holds 255 characters
+            message = message.substring(0, 255);
+        }
+        try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
+                "UPDATE work_request SET status = ?, message = ? WHERE id = ?")) {
+            ps.setString(1, "Rejected by Distributor");
+            ps.setString(2, message);
+            ps.setInt(3, r.getId());
+            ps.executeUpdate();
+        }
     }
 
     // ===================== 4. Damaged Return: Library -> Distributor =====================

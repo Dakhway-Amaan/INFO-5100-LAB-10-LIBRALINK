@@ -8,6 +8,7 @@ services:
       MYSQL_DATABASE: libralink
       MYSQL_USER: libralink
       MYSQL_PASSWORD: libralink123
+      TZ: America/New_York   # same clock as the app (change to your own time zone if needed)
     ports:
       - "3307:3306"   # host port 3307 (3306 is often used by a local MySQL install)
     volumes:

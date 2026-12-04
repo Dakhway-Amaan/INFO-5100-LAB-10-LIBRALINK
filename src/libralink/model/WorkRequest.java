@@ -5,9 +5,10 @@ import java.time.LocalDateTime;
 /**
  * A request sent from one person/enterprise to another.
  *
- *   Hold:                Patron -> Librarian      Pending -> Issued / Rejected
- *   Inter-Library Loan:  Library -> Library       Requested -> Approved / Rejected
- *   Purchase Order:      Library -> Distributor   Pending Approval -> Approved -> Shipped (or Rejected)
+ *   Hold:                Patron -> Librarian      Pending -> Issued -> Returned (or Rejected)
+ *   Inter-Library Loan:  Library -> Library       Requested -> Approved -> Returned (or Rejected)
+ *   Purchase Order:      Library -> Distributor   Pending Approval -> Approved -> Shipped
+ *                                                 (or Rejected / Rejected by Distributor)
  *   Damaged Return:      Library -> Distributor   Reported -> Replaced
  */
 public class WorkRequest {
