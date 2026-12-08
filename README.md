@@ -54,10 +54,10 @@ src/libralink
 ├── Main.java                 starts the app
 ├── model/                    plain data classes
 │   └── Network, Enterprise, User, Book, Loan, WorkRequest
-├── dao/                      database code (JDBC)
-│   ├── DAO.java              interface: getAll, insert, update, delete
+├── db/                       database code (JDBC)
+│   ├── DB.java               interface: getAll, insert, update, delete
 │   ├── DBConnection.java     connects to MySQL
-│   └── NetworkDAO, EnterpriseDAO, UserDAO, BookDAO, LoanDAO, WorkRequestDAO
+│   └── NetworkDB, EnterpriseDB, UserDB, BookDB, LoanDB, WorkRequestDB
 └── ui/                       Swing screens
     ├── LoginFrame.java       login, opens the right window for the role
     ├── BaseFrame.java        abstract parent of every role window (sidebar menu + pages)
@@ -66,7 +66,7 @@ src/libralink
     └── UI.java               small helpers (tables, forms, messages, bar chart)
 ```
 
-**OOP used:** interface (`DAO<T>` implemented by 6 DAOs), abstract class + inheritance
+**OOP used:** interface (`DB<T>` implemented by 6 database classes), abstract class + inheritance
 (`BaseFrame` → 5 role windows), polymorphism (`LoginFrame.createFrame()` returns a `BaseFrame`,
 each subclass has its own `addTabs()` / `loadData()`), encapsulation (private fields + getters).
 

@@ -1,4 +1,4 @@
-package libralink.dao;
+package libralink.db;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import libralink.model.Book;
 
-public class BookDAO implements DAO<Book> {
+public class BookDB implements DB<Book> {
 
     @Override
     public List<Book> getAll() throws SQLException {

@@ -1,4 +1,4 @@
-package libralink.dao;
+package libralink.db;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -12,7 +12,7 @@ import java.util.List;
 import libralink.model.User;
 
 /** Saves user accounts. Passwords are never stored as plain text, only as a SHA-256 hash. */
-public class UserDAO implements DAO<User> {
+public class UserDB implements DB<User> {
 
     private static final String SELECT =
             "SELECT u.*, e.name AS enterprise_name FROM user_account u "

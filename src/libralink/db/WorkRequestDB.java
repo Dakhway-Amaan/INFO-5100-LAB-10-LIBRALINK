@@ -1,4 +1,4 @@
-package libralink.dao;
+package libralink.db;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,7 +13,7 @@ import libralink.model.User;
 import libralink.model.WorkRequest;
 
 /** Saves work requests and moves them through their steps (updating book stock where needed). */
-public class WorkRequestDAO implements DAO<WorkRequest> {
+public class WorkRequestDB implements DB<WorkRequest> {
 
     private static final String SELECT =
             "SELECT r.*, u.full_name AS sender_name, f.name AS from_name, t.name AS to_name, b.title "
@@ -23,8 +23,8 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
             + "JOIN enterprise t ON t.id = r.to_enterprise_id "
             + "JOIN book b ON b.id = r.book_id ";
 
-    private final BookDAO bookDAO = new BookDAO();
-    private final LoanDAO loanDAO = new LoanDAO();
+    private final BookDB bookDB = new BookDB();
+    private final LoanDB loanDB = new LoanDB();
 
     // ===================== CRUD =====================
 
@@ -174,7 +174,7 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     public void issueHold(WorkRequest r) throws SQLException {
         checkStatus(r, "Pending");
         DBConnection.transaction(() -> {
-            loanDAO.issueBook(r.getBookId(), r.getSenderId());
+            loanDB.issueBook(r.getBookId(), r.getSenderId());
             setStatus(r.getId(), "Issued");
         });
     }
@@ -202,10 +202,10 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     /** The lending library sends the copies: its stock goes down, the borrower's goes up. */
     public void approveIll(WorkRequest r) throws SQLException {
         checkStatus(r, "Requested");
-        Book book = bookDAO.getById(r.getBookId());
+        Book book = bookDB.getById(r.getBookId());
         DBConnection.transaction(() -> {
-            bookDAO.changeQuantity(book.getId(), -r.getQuantity());
-            bookDAO.addCopies(book, r.getFromEnterpriseId(), r.getQuantity());
+            bookDB.changeQuantity(book.getId(), -r.getQuantity());
+            bookDB.addCopies(book, r.getFromEnterpriseId(), r.getQuantity());
             setStatus(r.getId(), "Approved");
         });
     }
@@ -213,15 +213,15 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     /** The borrowing library sends the copies back: its stock goes down, the lender's goes up. */
     public void returnIll(WorkRequest r) throws SQLException {
         checkStatus(r, "Approved");
-        Book lenderBook = bookDAO.getById(r.getBookId());
-        Book borrowerBook = bookDAO.getByIsbn(lenderBook.getIsbn(), r.getFromEnterpriseId());
+        Book lenderBook = bookDB.getById(r.getBookId());
+        Book borrowerBook = bookDB.getByIsbn(lenderBook.getIsbn(), r.getFromEnterpriseId());
         if (borrowerBook == null || borrowerBook.getQuantity() < r.getQuantity()) {
             throw new IllegalStateException("Not all borrowed copies are on your shelf. "
                     + "Wait until they are returned by your patrons.");
         }
         DBConnection.transaction(() -> {
-            bookDAO.changeQuantity(borrowerBook.getId(), -r.getQuantity());
-            bookDAO.changeQuantity(lenderBook.getId(), r.getQuantity());
+            bookDB.changeQuantity(borrowerBook.getId(), -r.getQuantity());
+            bookDB.changeQuantity(lenderBook.getId(), r.getQuantity());
             setStatus(r.getId(), "Returned");
         });
     }
@@ -231,7 +231,7 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     public void requestPurchase(User librarian, int distributorBookId, int quantity, String note)
             throws SQLException {
         checkQuantity(quantity);
-        Book book = bookDAO.getById(distributorBookId);
+        Book book = bookDB.getById(distributorBookId);
         insert(new WorkRequest(WorkRequest.PURCHASE_ORDER, "Pending Approval", librarian.getId(),
                 librarian.getEnterpriseId(), book.getEnterpriseId(), distributorBookId, quantity, note));
     }
@@ -245,10 +245,10 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     /** Distributor ships: warehouse stock goes down, library stock goes up. */
     public void shipPurchase(WorkRequest r) throws SQLException {
         checkStatus(r, "Approved");
-        Book book = bookDAO.getById(r.getBookId());
+        Book book = bookDB.getById(r.getBookId());
         DBConnection.transaction(() -> {
-            bookDAO.changeQuantity(book.getId(), -r.getQuantity());
-            bookDAO.addCopies(book, r.getFromEnterpriseId(), r.getQuantity());
+            bookDB.changeQuantity(book.getId(), -r.getQuantity());
+            bookDB.addCopies(book, r.getFromEnterpriseId(), r.getQuantity());
             setStatus(r.getId(), "Shipped");
         });
     }
@@ -280,7 +280,7 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
             throws SQLException {
         checkQuantity(quantity);
         DBConnection.transaction(() -> {
-            bookDAO.changeQuantity(bookId, -quantity);
+            bookDB.changeQuantity(bookId, -quantity);
             insert(new WorkRequest(WorkRequest.DAMAGED_RETURN, "Reported", librarian.getId(),
                     librarian.getEnterpriseId(), distributorId, bookId, quantity, note));
         });
@@ -289,14 +289,14 @@ public class WorkRequestDAO implements DAO<WorkRequest> {
     /** Distributor sends new copies from its warehouse to the library. */
     public void replaceDamaged(WorkRequest r) throws SQLException {
         checkStatus(r, "Reported");
-        Book libraryBook = bookDAO.getById(r.getBookId());
-        Book warehouseBook = bookDAO.getByIsbn(libraryBook.getIsbn(), r.getToEnterpriseId());
+        Book libraryBook = bookDB.getById(r.getBookId());
+        Book warehouseBook = bookDB.getByIsbn(libraryBook.getIsbn(), r.getToEnterpriseId());
         if (warehouseBook == null) {
             throw new IllegalStateException("The warehouse does not stock this book. Add it to the inventory first.");
         }
         DBConnection.transaction(() -> {
-            bookDAO.changeQuantity(warehouseBook.getId(), -r.getQuantity());
-            bookDAO.changeQuantity(libraryBook.getId(), r.getQuantity());
+            bookDB.changeQuantity(warehouseBook.getId(), -r.getQuantity());
+            bookDB.changeQuantity(libraryBook.getId(), r.getQuantity());
             setStatus(r.getId(), "Replaced");
         });
     }

@@ -7,14 +7,14 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import libralink.dao.BookDAO;
+import libralink.db.BookDB;
 import libralink.model.Book;
 
 /** CRUD screen for the books of one enterprise. Used by the Library Admin and the Distributor Admin. */
 public class BookPanel extends JPanel {
 
     private final int enterpriseId;
-    private final BookDAO bookDAO = new BookDAO();
+    private final BookDB bookDB = new BookDB();
 
     private final DefaultTableModel model = UI.model("ID", "ISBN", "Title", "Author", "Price ($)", "Quantity");
     private final JTable table = UI.table(model);
@@ -45,19 +45,19 @@ public class BookPanel extends JPanel {
         JButton clear = UI.secondary("Clear");
 
         add.addActionListener(e -> UI.run(this, () -> {
-            bookDAO.insert(readForm(0));
+            bookDB.insert(readForm(0));
             load();
             UI.info(this, "Book added.");
         }));
         update.addActionListener(e -> UI.run(this, () -> {
-            bookDAO.update(readForm(UI.selectedId(table)));
+            bookDB.update(readForm(UI.selectedId(table)));
             load();
             UI.info(this, "Book updated.");
         }));
         delete.addActionListener(e -> UI.run(this, () -> {
             int id = UI.selectedId(table);
             if (UI.confirm(this, "Delete this book?")) {
-                bookDAO.delete(id);
+                bookDB.delete(id);
                 load();
                 UI.info(this, "Book deleted.");
             }
@@ -88,7 +88,7 @@ public class BookPanel extends JPanel {
     /** Reloads the table from the database. */
     public void load() throws SQLException {
         model.setRowCount(0);
-        for (Book b : bookDAO.getByEnterprise(enterpriseId)) {
+        for (Book b : bookDB.getByEnterprise(enterpriseId)) {
             model.addRow(new Object[]{b.getId(), b.getIsbn(), b.getTitle(), b.getAuthor(),
                 String.format("%.2f", b.getPrice()), b.getQuantity()});
         }

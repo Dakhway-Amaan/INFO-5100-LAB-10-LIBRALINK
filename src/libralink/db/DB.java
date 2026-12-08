@@ -1,10 +1,10 @@
-package libralink.dao;
+package libralink.db;
 
 import java.sql.SQLException;
 import java.util.List;
 
-/** The basic CRUD operations every DAO (Data Access Object) provides. */
-public interface DAO<T> {
+/** The basic CRUD operations every database class (NetworkDB, BookDB, ...) provides. */
+public interface DB<T> {
 
     List<T> getAll() throws SQLException;          // Read
 

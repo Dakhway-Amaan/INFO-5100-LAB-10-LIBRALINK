@@ -16,7 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
-import libralink.dao.UserDAO;
+import libralink.db.UserDB;
 import libralink.model.User;
 
 /** The login window. Opens the right main window for the user's role. */
@@ -115,7 +115,7 @@ public class LoginFrame extends JFrame {
 
     private void login() {
         UI.run(this, () -> {
-            User user = new UserDAO().login(usernameField.getText().trim(), new String(passwordField.getPassword()));
+            User user = new UserDB().login(usernameField.getText().trim(), new String(passwordField.getPassword()));
             if (user == null) {
                 throw new IllegalArgumentException("Wrong username or password.");
             }

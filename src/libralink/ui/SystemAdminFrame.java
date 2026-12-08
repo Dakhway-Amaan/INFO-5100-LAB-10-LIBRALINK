@@ -8,10 +8,10 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import libralink.dao.EnterpriseDAO;
-import libralink.dao.NetworkDAO;
-import libralink.dao.UserDAO;
-import libralink.dao.WorkRequestDAO;
+import libralink.db.EnterpriseDB;
+import libralink.db.NetworkDB;
+import libralink.db.UserDB;
+import libralink.db.WorkRequestDB;
 import libralink.model.Enterprise;
 import libralink.model.Network;
 import libralink.model.User;
@@ -19,10 +19,10 @@ import libralink.model.User;
 /** System Admin: manages networks, enterprises and all user accounts. */
 public class SystemAdminFrame extends BaseFrame {
 
-    private final NetworkDAO networkDAO = new NetworkDAO();
-    private final EnterpriseDAO enterpriseDAO = new EnterpriseDAO();
-    private final UserDAO userDAO = new UserDAO();
-    private final WorkRequestDAO requestDAO = new WorkRequestDAO();
+    private final NetworkDB networkDB = new NetworkDB();
+    private final EnterpriseDB enterpriseDB = new EnterpriseDB();
+    private final UserDB userDB = new UserDB();
+    private final WorkRequestDB requestDB = new WorkRequestDB();
 
     // Networks tab
     private final DefaultTableModel networkModel = UI.model("ID", "Name", "City");
@@ -77,7 +77,7 @@ public class SystemAdminFrame extends BaseFrame {
     protected void loadData() throws Exception {
         networkModel.setRowCount(0);
         enterpriseNetwork.removeAllItems();
-        for (Network n : networkDAO.getAll()) {
+        for (Network n : networkDB.getAll()) {
             networkModel.addRow(new Object[]{n.getId(), n.getName(), n.getCity()});
             enterpriseNetwork.addItem(new UI.Item(n.getId(), n.getName()));
         }
@@ -86,20 +86,20 @@ public class SystemAdminFrame extends BaseFrame {
         userEnterprise.removeAllItems();
         userEnterprise.addItem(new UI.Item(0, "None"));
         enterpriseTypes.clear();
-        for (Enterprise e : enterpriseDAO.getAll()) {
+        for (Enterprise e : enterpriseDB.getAll()) {
             enterpriseModel.addRow(new Object[]{e.getId(), e.getName(), e.getType(), e.getNetworkName()});
             userEnterprise.addItem(new UI.Item(e.getId(), e.getName()));
             enterpriseTypes.put(e.getId(), e.getType());
         }
 
-        users = userDAO.getAll();
+        users = userDB.getAll();
         userModel.setRowCount(0);
         for (User u : users) {
             userModel.addRow(new Object[]{u.getId(), u.getUsername(), u.getFullName(), u.getRole(),
                 u.getEnterpriseName() == null ? "None" : u.getEnterpriseName()});
         }
 
-        Map<String, Integer> requestsByType = requestDAO.countByType();
+        Map<String, Integer> requestsByType = requestDB.countByType();
         chart.setData(requestsByType);
 
         int totalRequests = 0;
@@ -126,20 +126,20 @@ public class SystemAdminFrame extends BaseFrame {
         JButton update = UI.secondary("Update");
         JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
-            networkDAO.insert(new Network(0, UI.text(networkName, "Name"), UI.text(networkCity, "City")));
+            networkDB.insert(new Network(0, UI.text(networkName, "Name"), UI.text(networkCity, "City")));
             refresh();
             UI.info(this, "Network added.");
         }));
         update.addActionListener(e -> UI.run(this, () -> {
             int id = UI.selectedId(networkTable);
-            networkDAO.update(new Network(id, UI.text(networkName, "Name"), UI.text(networkCity, "City")));
+            networkDB.update(new Network(id, UI.text(networkName, "Name"), UI.text(networkCity, "City")));
             refresh();
             UI.info(this, "Network updated.");
         }));
         delete.addActionListener(e -> UI.run(this, () -> {
             int id = UI.selectedId(networkTable);
             if (UI.confirm(this, "Delete this network?")) {
-                networkDAO.delete(id);
+                networkDB.delete(id);
                 refresh();
                 UI.info(this, "Network deleted.");
             }
@@ -163,19 +163,19 @@ public class SystemAdminFrame extends BaseFrame {
         JButton update = UI.secondary("Update");
         JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
-            enterpriseDAO.insert(readEnterprise(0));
+            enterpriseDB.insert(readEnterprise(0));
             refresh();
             UI.info(this, "Enterprise added.");
         }));
         update.addActionListener(e -> UI.run(this, () -> {
-            enterpriseDAO.update(readEnterprise(UI.selectedId(enterpriseTable)));
+            enterpriseDB.update(readEnterprise(UI.selectedId(enterpriseTable)));
             refresh();
             UI.info(this, "Enterprise updated.");
         }));
         delete.addActionListener(e -> UI.run(this, () -> {
             int id = UI.selectedId(enterpriseTable);
             if (UI.confirm(this, "Delete this enterprise?")) {
-                enterpriseDAO.delete(id);
+                enterpriseDB.delete(id);
                 refresh();
                 UI.info(this, "Enterprise deleted.");
             }
@@ -207,12 +207,12 @@ public class SystemAdminFrame extends BaseFrame {
         JButton update = UI.secondary("Update");
         JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
-            userDAO.insert(readUser(0));
+            userDB.insert(readUser(0));
             refresh();
             UI.info(this, "User added.");
         }));
         update.addActionListener(e -> UI.run(this, () -> {
-            userDAO.update(readUser(UI.selectedId(userTable)));
+            userDB.update(readUser(UI.selectedId(userTable)));
             refresh();
             UI.info(this, "User updated.");
         }));
@@ -222,7 +222,7 @@ public class SystemAdminFrame extends BaseFrame {
                 throw new IllegalArgumentException("You cannot delete your own account.");
             }
             if (UI.confirm(this, "Delete this user?")) {
-                userDAO.delete(id);
+                userDB.delete(id);
                 refresh();
                 UI.info(this, "User deleted.");
             }

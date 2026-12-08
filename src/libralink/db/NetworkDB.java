@@ -1,4 +1,4 @@
-package libralink.dao;
+package libralink.db;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import libralink.model.Network;
 
-public class NetworkDAO implements DAO<Network> {
+public class NetworkDB implements DB<Network> {
 
     @Override
     public List<Network> getAll() throws SQLException {

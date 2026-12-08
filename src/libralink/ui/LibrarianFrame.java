@@ -8,11 +8,11 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import libralink.dao.BookDAO;
-import libralink.dao.EnterpriseDAO;
-import libralink.dao.LoanDAO;
-import libralink.dao.UserDAO;
-import libralink.dao.WorkRequestDAO;
+import libralink.db.BookDB;
+import libralink.db.EnterpriseDB;
+import libralink.db.LoanDB;
+import libralink.db.UserDB;
+import libralink.db.WorkRequestDB;
 import libralink.model.Book;
 import libralink.model.Enterprise;
 import libralink.model.Loan;
@@ -23,11 +23,11 @@ import libralink.model.WorkRequest;
 public class LibrarianFrame extends BaseFrame {
 
     private final int libraryId;
-    private final WorkRequestDAO requestDAO = new WorkRequestDAO();
-    private final LoanDAO loanDAO = new LoanDAO();
-    private final BookDAO bookDAO = new BookDAO();
-    private final EnterpriseDAO enterpriseDAO = new EnterpriseDAO();
-    private final UserDAO userDAO = new UserDAO();
+    private final WorkRequestDB requestDB = new WorkRequestDB();
+    private final LoanDB loanDB = new LoanDB();
+    private final BookDB bookDB = new BookDB();
+    private final EnterpriseDB enterpriseDB = new EnterpriseDB();
+    private final UserDB userDB = new UserDB();
 
     // Holds
     private final DefaultTableModel holdModel = UI.model("ID", "Book", "Patron", "Status", "Note");
@@ -94,13 +94,13 @@ public class LibrarianFrame extends BaseFrame {
 
     @Override
     protected void loadData() throws Exception {
-        holds = requestDAO.getIncoming(WorkRequest.HOLD, libraryId);
+        holds = requestDB.getIncoming(WorkRequest.HOLD, libraryId);
         holdModel.setRowCount(0);
         for (WorkRequest r : holds) {
             holdModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getSenderName(), r.getStatus(), r.getMessage()});
         }
 
-        loans = loanDAO.getByLibrary(libraryId);
+        loans = loanDB.getByLibrary(libraryId);
         loanModel.setRowCount(0);
         int onLoan = 0;
         int late = 0;
@@ -115,7 +115,7 @@ public class LibrarianFrame extends BaseFrame {
             }
         }
 
-        ills = requestDAO.getForEnterprise(WorkRequest.ILL, libraryId);
+        ills = requestDB.getForEnterprise(WorkRequest.ILL, libraryId);
         illModel.setRowCount(0);
         int toAnswer = 0;
         for (WorkRequest r : ills) {
@@ -137,7 +137,7 @@ public class LibrarianFrame extends BaseFrame {
         overdue.setValue(late);
         illToAnswer.setValue(toAnswer);
 
-        orders = requestDAO.getOutgoing(WorkRequest.PURCHASE_ORDER, libraryId);
+        orders = requestDB.getOutgoing(WorkRequest.PURCHASE_ORDER, libraryId);
         orderModel.setRowCount(0);
         for (WorkRequest r : orders) {
             orderModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getQuantity(), r.getToName(),
@@ -145,7 +145,7 @@ public class LibrarianFrame extends BaseFrame {
         }
 
         damagedModel.setRowCount(0);
-        for (WorkRequest r : requestDAO.getOutgoing(WorkRequest.DAMAGED_RETURN, libraryId)) {
+        for (WorkRequest r : requestDB.getOutgoing(WorkRequest.DAMAGED_RETURN, libraryId)) {
             damagedModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getQuantity(), r.getToName(),
                 r.getStatus(), r.getMessage()});
         }
@@ -156,7 +156,7 @@ public class LibrarianFrame extends BaseFrame {
     /** Fills the drop-down lists used by the "new request" forms. */
     private void loadComboBoxes() throws Exception {
         if (illLibrary.getItemCount() == 0) {          // other libraries (only needs loading once)
-            for (Enterprise e : enterpriseDAO.getByType(Enterprise.LIBRARY)) {
+            for (Enterprise e : enterpriseDB.getByType(Enterprise.LIBRARY)) {
                 if (e.getId() != libraryId) {
                     illLibrary.addItem(new UI.Item(e.getId(), e.getName()));
                 }
@@ -166,9 +166,9 @@ public class LibrarianFrame extends BaseFrame {
 
         orderBook.removeAllItems();                     // books sold by every distributor
         damagedDistributor.removeAllItems();
-        for (Enterprise d : enterpriseDAO.getByType(Enterprise.DISTRIBUTOR)) {
+        for (Enterprise d : enterpriseDB.getByType(Enterprise.DISTRIBUTOR)) {
             damagedDistributor.addItem(new UI.Item(d.getId(), d.getName()));
-            for (Book b : bookDAO.getByEnterprise(d.getId())) {
+            for (Book b : bookDB.getByEnterprise(d.getId())) {
                 orderBook.addItem(new UI.Item(b.getId(),
                         b.getTitle() + " - " + d.getName() + " ($" + String.format("%.2f", b.getPrice()) + ")"));
             }
@@ -176,14 +176,14 @@ public class LibrarianFrame extends BaseFrame {
 
         damagedBook.removeAllItems();                   // our own books
         issueBook.removeAllItems();
-        for (Book b : bookDAO.getByEnterprise(libraryId)) {
+        for (Book b : bookDB.getByEnterprise(libraryId)) {
             String label = b.getTitle() + " (" + b.getQuantity() + " on shelf)";
             damagedBook.addItem(new UI.Item(b.getId(), label));
             issueBook.addItem(new UI.Item(b.getId(), label));
         }
 
         issuePatron.removeAllItems();                   // our patrons
-        for (User u : userDAO.getByEnterprise(libraryId)) {
+        for (User u : userDB.getByEnterprise(libraryId)) {
             if (u.getRole().equals(User.PATRON)) {
                 issuePatron.addItem(new UI.Item(u.getId(), u.getFullName() + " (" + u.getUsername() + ")"));
             }
@@ -195,7 +195,7 @@ public class LibrarianFrame extends BaseFrame {
         illBook.removeAllItems();
         UI.Item library = (UI.Item) illLibrary.getSelectedItem();
         if (library != null) {
-            for (Book b : bookDAO.getByEnterprise(library.getId())) {
+            for (Book b : bookDB.getByEnterprise(library.getId())) {
                 illBook.addItem(new UI.Item(b.getId(), b.getTitle() + " (" + b.getQuantity() + " available)"));
             }
         }
@@ -207,12 +207,12 @@ public class LibrarianFrame extends BaseFrame {
         JButton issue = UI.primary("Issue Book");
         JButton reject = UI.danger("Reject");
         issue.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.issueHold(holds.get(UI.selectedRow(holdTable)));
+            requestDB.issueHold(holds.get(UI.selectedRow(holdTable)));
             refresh();
             UI.info(this, "Book issued. It is due back in " + Loan.LOAN_DAYS + " days.");
         }));
         reject.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.reject(holds.get(UI.selectedRow(holdTable)), "Pending");
+            requestDB.reject(holds.get(UI.selectedRow(holdTable)), "Pending");
             refresh();
             UI.info(this, "Hold rejected.");
         }));
@@ -225,7 +225,7 @@ public class LibrarianFrame extends BaseFrame {
         // walk-in: give a book to a patron at the desk, without a hold
         JButton issue = UI.primary("Issue Book");
         issue.addActionListener(e -> UI.run(this, () -> {
-            loanDAO.issueBook(UI.selectedItemId(issueBook, "book"), UI.selectedItemId(issuePatron, "patron"));
+            loanDB.issueBook(UI.selectedItemId(issueBook, "book"), UI.selectedItemId(issuePatron, "patron"));
             refresh();
             UI.info(this, "Book issued. It is due back in " + Loan.LOAN_DAYS + " days.");
         }));
@@ -234,7 +234,7 @@ public class LibrarianFrame extends BaseFrame {
 
         JButton returnBook = UI.primary("Return Book");
         returnBook.addActionListener(e -> UI.run(this, () -> {
-            double fine = loanDAO.returnBook(loans.get(UI.selectedRow(loanTable)));
+            double fine = loanDB.returnBook(loans.get(UI.selectedRow(loanTable)));
             refresh();
             UI.info(this, fine > 0
                     ? "Book returned late. A fine of " + UI.dollars(fine) + " was added to the patron's account."
@@ -249,7 +249,7 @@ public class LibrarianFrame extends BaseFrame {
         illLibrary.addActionListener(e -> UI.run(this, this::loadIllBooks));
         JButton send = UI.primary("Send Request");
         send.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.requestIll(user, UI.selectedItemId(illBook, "book"),
+            requestDB.requestIll(user, UI.selectedItemId(illBook, "book"),
                     UI.selectedItemId(illLibrary, "library"), UI.number(illQty, "Quantity"), illNote.getText().trim());
             illNote.setText("");
             refresh();
@@ -259,12 +259,12 @@ public class LibrarianFrame extends BaseFrame {
         JButton reject = UI.danger("Reject");
         approve.addActionListener(e -> UI.run(this, () -> {
             WorkRequest r = selectedIncomingIll();
-            requestDAO.approveIll(r);
+            requestDB.approveIll(r);
             refresh();
             UI.info(this, "Approved. The books were moved to " + r.getFromName() + ".");
         }));
         reject.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.reject(selectedIncomingIll(), "Requested");
+            requestDB.reject(selectedIncomingIll(), "Requested");
             refresh();
             UI.info(this, "Request rejected.");
         }));
@@ -274,7 +274,7 @@ public class LibrarianFrame extends BaseFrame {
             if (r.getFromEnterpriseId() != libraryId) {
                 throw new IllegalArgumentException("Only " + r.getFromName() + " (the borrowing library) can return these books.");
             }
-            requestDAO.returnIll(r);
+            requestDB.returnIll(r);
             refresh();
             UI.info(this, "Books returned to " + r.getToName() + ".");
         }));
@@ -297,7 +297,7 @@ public class LibrarianFrame extends BaseFrame {
     private JPanel ordersTab() {
         JButton send = UI.primary("Send Order");
         send.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.requestPurchase(user, UI.selectedItemId(orderBook, "book"),
+            requestDB.requestPurchase(user, UI.selectedItemId(orderBook, "book"),
                     UI.number(orderQty, "Quantity"), orderNote.getText().trim());
             orderNote.setText("");
             refresh();
@@ -310,7 +310,7 @@ public class LibrarianFrame extends BaseFrame {
                 throw new IllegalStateException("Only orders that are still 'Pending Approval' can be deleted.");
             }
             if (UI.confirm(this, "Delete this order?")) {
-                requestDAO.delete(r.getId());
+                requestDB.delete(r.getId());
                 refresh();
                 UI.info(this, "Order deleted.");
             }
@@ -325,7 +325,7 @@ public class LibrarianFrame extends BaseFrame {
     private JPanel damagedTab() {
         JButton report = UI.primary("Report Damaged");
         report.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.reportDamaged(user, UI.selectedItemId(damagedBook, "book"),
+            requestDB.reportDamaged(user, UI.selectedItemId(damagedBook, "book"),
                     UI.selectedItemId(damagedDistributor, "distributor"), UI.number(damagedQty, "Quantity"),
                     damagedNote.getText().trim());
             damagedNote.setText("");

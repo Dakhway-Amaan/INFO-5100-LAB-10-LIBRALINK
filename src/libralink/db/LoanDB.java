@@ -1,4 +1,4 @@
-package libralink.dao;
+package libralink.db;
 
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import libralink.model.Loan;
 
-public class LoanDAO implements DAO<Loan> {
+public class LoanDB implements DB<Loan> {
 
     private static final String SELECT =
             "SELECT l.*, b.title, u.full_name FROM loan l "
@@ -92,7 +92,7 @@ public class LoanDAO implements DAO<Loan> {
             throw new IllegalStateException("This patron has an unpaid fine. They must pay it before borrowing again.");
         }
         DBConnection.transaction(() -> {
-            new BookDAO().changeQuantity(bookId, -1);
+            new BookDB().changeQuantity(bookId, -1);
             insert(new Loan(0, bookId, null, patronId, null, LocalDate.now(),
                     LocalDate.now().plusDays(Loan.LOAN_DAYS), null, 0, false));
         });
@@ -112,7 +112,7 @@ public class LoanDAO implements DAO<Loan> {
                     throw new IllegalStateException("This book has already been returned.");
                 }
             }
-            new BookDAO().changeQuantity(loan.getBookId(), 1);
+            new BookDB().changeQuantity(loan.getBookId(), 1);
             // close the hold that this loan came from (walk-in loans have no hold, so nothing changes)
             try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(
                     "UPDATE work_request SET status = 'Returned' WHERE type = 'Hold' AND status = 'Issued' "

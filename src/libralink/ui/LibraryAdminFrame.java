@@ -7,10 +7,10 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import java.util.List;
-import libralink.dao.BookDAO;
-import libralink.dao.LoanDAO;
-import libralink.dao.UserDAO;
-import libralink.dao.WorkRequestDAO;
+import libralink.db.BookDB;
+import libralink.db.LoanDB;
+import libralink.db.UserDB;
+import libralink.db.WorkRequestDB;
 import libralink.model.Book;
 import libralink.model.Loan;
 import libralink.model.User;
@@ -20,9 +20,9 @@ import libralink.model.WorkRequest;
 public class LibraryAdminFrame extends BaseFrame {
 
     private final int libraryId;
-    private final UserDAO userDAO = new UserDAO();
-    private final WorkRequestDAO requestDAO = new WorkRequestDAO();
-    private final LoanDAO loanDAO = new LoanDAO();
+    private final UserDB userDB = new UserDB();
+    private final WorkRequestDB requestDB = new WorkRequestDB();
+    private final LoanDB loanDB = new LoanDB();
 
     private final BookPanel bookPanel;
 
@@ -42,7 +42,7 @@ public class LibraryAdminFrame extends BaseFrame {
     private java.util.List<WorkRequest> orders = new java.util.ArrayList<>();
 
     private final UI.BarChart chart = new UI.BarChart();
-    private final BookDAO bookDAO = new BookDAO();
+    private final BookDB bookDB = new BookDB();
 
     // Home page cards
     private final UI.StatCard titleCount = new UI.StatCard("Book titles", UI.BLUE);
@@ -73,7 +73,7 @@ public class LibraryAdminFrame extends BaseFrame {
         bookPanel.load();
 
         people = new java.util.ArrayList<>();
-        for (User u : userDAO.getByEnterprise(libraryId)) {
+        for (User u : userDB.getByEnterprise(libraryId)) {
             if (u.getRole().equals(User.LIBRARIAN) || u.getRole().equals(User.PATRON)) {
                 people.add(u);
             }
@@ -83,18 +83,18 @@ public class LibraryAdminFrame extends BaseFrame {
             peopleModel.addRow(new Object[]{u.getId(), u.getUsername(), u.getFullName(), u.getRole()});
         }
 
-        orders = requestDAO.getOutgoing(WorkRequest.PURCHASE_ORDER, libraryId);
+        orders = requestDB.getOutgoing(WorkRequest.PURCHASE_ORDER, libraryId);
         orderModel.setRowCount(0);
         for (WorkRequest r : orders) {
             orderModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getQuantity(), r.getToName(),
                 r.getSenderName(), r.getStatus(), r.getMessage()});
         }
 
-        chart.setData(loanDAO.countByBook(libraryId));
+        chart.setData(loanDB.countByBook(libraryId));
 
         // Home page numbers
         int copies = 0;
-        List<Book> books = bookDAO.getByEnterprise(libraryId);
+        List<Book> books = bookDB.getByEnterprise(libraryId);
         for (Book b : books) {
             copies += b.getQuantity();
         }
@@ -105,7 +105,7 @@ public class LibraryAdminFrame extends BaseFrame {
             }
         }
         double fines = 0;
-        for (Loan l : loanDAO.getByLibrary(libraryId)) {
+        for (Loan l : loanDB.getByLibrary(libraryId)) {
             if (l.hasUnpaidFine()) {
                 fines += l.getFineAmount();
             }
@@ -132,19 +132,19 @@ public class LibraryAdminFrame extends BaseFrame {
         JButton update = UI.secondary("Update");
         JButton delete = UI.danger("Delete");
         add.addActionListener(e -> UI.run(this, () -> {
-            userDAO.insert(readPerson(0));
+            userDB.insert(readPerson(0));
             refresh();
             UI.info(this, "Person added.");
         }));
         update.addActionListener(e -> UI.run(this, () -> {
-            userDAO.update(readPerson(UI.selectedId(peopleTable)));
+            userDB.update(readPerson(UI.selectedId(peopleTable)));
             refresh();
             UI.info(this, "Person updated.");
         }));
         delete.addActionListener(e -> UI.run(this, () -> {
             int id = UI.selectedId(peopleTable);
             if (UI.confirm(this, "Delete this person?")) {
-                userDAO.delete(id);
+                userDB.delete(id);
                 refresh();
                 UI.info(this, "Person deleted.");
             }
@@ -166,12 +166,12 @@ public class LibraryAdminFrame extends BaseFrame {
         JButton approve = UI.primary("Approve");
         JButton reject = UI.danger("Reject");
         approve.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.approvePurchase(orders.get(UI.selectedRow(orderTable)));
+            requestDB.approvePurchase(orders.get(UI.selectedRow(orderTable)));
             refresh();
             UI.info(this, "Order approved. The distributor can now ship it.");
         }));
         reject.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.reject(orders.get(UI.selectedRow(orderTable)), "Pending Approval");
+            requestDB.reject(orders.get(UI.selectedRow(orderTable)), "Pending Approval");
             refresh();
             UI.info(this, "Order rejected.");
         }));

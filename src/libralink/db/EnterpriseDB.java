@@ -1,4 +1,4 @@
-package libralink.dao;
+package libralink.db;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import libralink.model.Enterprise;
 
-public class EnterpriseDAO implements DAO<Enterprise> {
+public class EnterpriseDB implements DB<Enterprise> {
 
     private static final String SELECT =
             "SELECT e.*, n.name AS network_name FROM enterprise e JOIN network n ON n.id = e.network_id ";

@@ -7,9 +7,9 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
-import libralink.dao.BookDAO;
-import libralink.dao.LoanDAO;
-import libralink.dao.WorkRequestDAO;
+import libralink.db.BookDB;
+import libralink.db.LoanDB;
+import libralink.db.WorkRequestDB;
 import libralink.model.Book;
 import libralink.model.Loan;
 import libralink.model.User;
@@ -19,9 +19,9 @@ import libralink.model.WorkRequest;
 public class PatronFrame extends BaseFrame {
 
     private final int libraryId;
-    private final BookDAO bookDAO = new BookDAO();
-    private final WorkRequestDAO requestDAO = new WorkRequestDAO();
-    private final LoanDAO loanDAO = new LoanDAO();
+    private final BookDB bookDB = new BookDB();
+    private final WorkRequestDB requestDB = new WorkRequestDB();
+    private final LoanDB loanDB = new LoanDB();
 
     // Catalog
     private final DefaultTableModel bookModel = UI.model("ID", "Title", "Author", "ISBN", "Available");
@@ -65,18 +65,18 @@ public class PatronFrame extends BaseFrame {
     @Override
     protected void loadData() throws Exception {
         bookModel.setRowCount(0);
-        for (Book b : bookDAO.search(libraryId, searchField.getText())) {
+        for (Book b : bookDB.search(libraryId, searchField.getText())) {
             bookModel.addRow(new Object[]{b.getId(), b.getTitle(), b.getAuthor(), b.getIsbn(), b.getQuantity()});
         }
 
-        holds = requestDAO.getBySender(WorkRequest.HOLD, user.getId());
+        holds = requestDB.getBySender(WorkRequest.HOLD, user.getId());
         holdModel.setRowCount(0);
         for (WorkRequest r : holds) {
             holdModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getStatus(), r.getMessage(),
                 r.getRequestDate() == null ? "" : r.getRequestDate().toLocalDate()});
         }
 
-        loans = loanDAO.getByPatron(user.getId());
+        loans = loanDB.getByPatron(user.getId());
         loanModel.setRowCount(0);
         int out = 0;
         int late = 0;
@@ -115,7 +115,7 @@ public class PatronFrame extends BaseFrame {
                 throw new IllegalStateException("This loan has no unpaid fine.");
             }
             if (UI.confirm(this, "Pay the fine of " + UI.dollars(loan.getFineAmount()) + "?")) {
-                loanDAO.payFine(loan);
+                loanDB.payFine(loan);
                 refresh();
                 UI.info(this, "Fine paid. Thank you!");
             }
@@ -130,7 +130,7 @@ public class PatronFrame extends BaseFrame {
 
         JButton hold = UI.primary("Place Hold");
         hold.addActionListener(e -> UI.run(this, () -> {
-            requestDAO.placeHold(user, UI.selectedId(bookTable), noteField.getText().trim());
+            requestDB.placeHold(user, UI.selectedId(bookTable), noteField.getText().trim());
             noteField.setText("");
             refresh();
             UI.info(this, "Hold placed. The librarian will issue the book to you.");
@@ -145,7 +145,7 @@ public class PatronFrame extends BaseFrame {
         cancel.addActionListener(e -> UI.run(this, () -> {
             WorkRequest r = holds.get(UI.selectedRow(holdTable));
             if (UI.confirm(this, "Cancel this hold?")) {
-                requestDAO.cancelHold(r);
+                requestDB.cancelHold(r);
                 refresh();
                 UI.info(this, "Hold cancelled.");
             }
