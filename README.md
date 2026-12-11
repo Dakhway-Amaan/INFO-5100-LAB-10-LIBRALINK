@@ -24,13 +24,19 @@ are created by `database/seed.sql`.
 |---|---|---|---|
 | Library Admin | Admin | `libadmin` (`1234`) | CRUD books, librarians & patrons; approve purchase orders; send stock returns; chart |
 | Distributor Admin | Admin | `distadmin` (`1234`) | CRUD warehouse inventory; ship or reject orders; replace damaged books; accept or reject stock returns; chart |
-| Librarian | Normal | `librarian` (`1234`) | Issue books (for holds or walk-ins), take returns; send purchase orders and damaged reports |
+| Librarian | Normal | `librarian`, `mthompson` (`1234`) | Issue books (for holds or walk-ins), take returns; send purchase orders and damaged reports |
 | Patron | Normal | `patron`, `patron2` (`1234`) | Search books, place/cancel holds, see loans, pay fines |
+
+**Demo data:** City Public Library has 21 titles, BookHub Distributor has 24 titles in its warehouse, and
+there are 12 patrons, 40 loans over the last six months (some returned late with fines, 9 still out,
+3 of them overdue) and 15 work requests covering every type and status. Every account's password is `1234`;
+the other patrons are `jlee`, `arahman`, `cmendes`, `echen`, `mjohnson`, `srossi`, `dkim`, `goneill`, `nwilliams`, `fali`.
+Dates are relative to the day the database is created, so the data always looks current.
 
 Every role opens on a **Home** page with cards showing what needs attention (e.g. "Holds waiting", "Orders to ship").
 
 **Fines:** books are lent for 14 days. A late return creates a fine of **$0.50 per day**, and a patron
-with an unpaid fine cannot borrow again until they pay it (demo: `patron2` starts with a $3.00 fine).
+with an unpaid fine cannot borrow again until they pay it (demo: `patron2` and `arahman` each start with a $3.00 unpaid fine).
 
 **Passwords** are stored as SHA-256 hashes, never as plain text. When an admin edits a user, the
 password box stays empty: leave it empty to keep the current password, or type a new one (at least 4 characters).
@@ -95,7 +101,7 @@ docker compose up -d
 
 ## Demo script
 
-1. **patron** → Search Books → select *The Great Gatsby* → Place Hold.
+1. **patron** → Search Books → select *Dune* → Place Hold (her hold on *The Great Gatsby* is already waiting).
 2. **librarian** → Holds → Issue Book. Then Loans → Return Book.
    On Loans, return the **OVERDUE** book to create a fine; try issuing a walk-in book to Peter/`patron2`
    (blocked because of his unpaid fine), then log in as **patron2** → My Loans → Pay Fine.
