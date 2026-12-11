@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
  * A request sent from one person/enterprise to another.
  *
  *   Hold:                Patron -> Librarian      Pending -> Issued -> Returned (or Rejected)
- *   Inter-Library Loan:  Library -> Library       Requested -> Approved -> Returned (or Rejected)
+ *   Stock Return:        Library -> Distributor   Requested -> Accepted (or Rejected)
  *   Purchase Order:      Library -> Distributor   Pending Approval -> Approved -> Shipped
  *                                                 (or Rejected / Rejected by Distributor)
  *   Damaged Return:      Library -> Distributor   Reported -> Replaced
@@ -15,7 +15,7 @@ public class WorkRequest {
 
     // Types
     public static final String HOLD = "Hold";
-    public static final String ILL = "Inter-Library Loan";
+    public static final String STOCK_RETURN = "Stock Return";
     public static final String PURCHASE_ORDER = "Purchase Order";
     public static final String DAMAGED_RETURN = "Damaged Return";
 

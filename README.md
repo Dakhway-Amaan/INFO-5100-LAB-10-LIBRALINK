@@ -4,26 +4,27 @@ A simple Java Swing + MySQL (JDBC) application, built as a NetBeans **Java with 
 
 ## Problem
 
-Public libraries, university libraries and book distributors each use separate systems.
-Patrons wait for books another library already owns, restocking is done by email, and
-damaged books are never tracked. **LibraLink connects them through work requests.**
+Libraries and book distributors each use separate systems. Restocking is done by email,
+unsold stock sits on library shelves, and damaged books are never tracked from start to finish.
+**LibraLink connects them through work requests.**
 
 ## Enterprises (in the Boston network)
 
 | Enterprise | Type | Why it is needed |
 |---|---|---|
-| City Public Library | Library | Serves patrons; orders new books; reports damaged books |
-| University Library | Library | Lends books the City library does not have (inter-library loan) |
-| BookHub Distributor | Distributor | Sells new books and replaces damaged ones |
+| City Public Library | Library | Serves patrons; orders new books; reports damaged books; returns unsold stock |
+| BookHub Distributor | Distributor | Sells new books, replaces damaged ones and takes back unsold stock |
 
-## Roles and logins
+## Roles and logins (4 roles: 2 admin, 2 normal)
+
+Every account belongs to one library or distributor. Networks, enterprises and the admin accounts
+are created by `database/seed.sql`.
 
 | Role | Type | Login (password) | Can do |
 |---|---|---|---|
-| System Admin | Admin | `admin` (`admin`) | CRUD networks, enterprises, users; chart |
-| Library Admin | Admin | `libadmin`, `uniadmin` (`1234`) | CRUD books, librarians & patrons; approve purchase orders; chart |
-| Distributor Admin | Admin | `distadmin` (`1234`) | CRUD warehouse inventory; ship or reject orders; replace damaged books; chart |
-| Librarian | Normal | `librarian`, `unilibrarian` (`1234`) | Issue books (for holds or walk-ins), take returns; send inter-library loans, purchase orders, damaged reports |
+| Library Admin | Admin | `libadmin` (`1234`) | CRUD books, librarians & patrons; approve purchase orders; send stock returns; chart |
+| Distributor Admin | Admin | `distadmin` (`1234`) | CRUD warehouse inventory; ship or reject orders; replace damaged books; accept or reject stock returns; chart |
+| Librarian | Normal | `librarian` (`1234`) | Issue books (for holds or walk-ins), take returns; send purchase orders and damaged reports |
 | Patron | Normal | `patron`, `patron2` (`1234`) | Search books, place/cancel holds, see loans, pay fines |
 
 Every role opens on a **Home** page with cards showing what needs attention (e.g. "Holds waiting", "Orders to ship").
@@ -39,35 +40,35 @@ password box stays empty: leave it empty to keep the current password, or type a
 | Request | From → To | Steps | What changes in the database |
 |---|---|---|---|
 | Hold | Patron → Librarian (same library) | Pending → Issued → Returned (or Rejected) | Issue creates a loan and takes 1 copy off the shelf; returning the book closes the hold |
-| Inter-Library Loan | Library → other Library | Requested → Approved → Returned (or Rejected) | Approve: copies move to the borrowing library. Return to Lender: they go back |
 | Purchase Order | Library → Distributor | Pending Approval → Approved (Library Admin) → Shipped or Rejected by Distributor (with a reason) | Shipping: warehouse stock goes down, library stock goes up |
 | Damaged Return | Library → Distributor | Reported → Replaced | Damaged copies leave the shelf; the distributor sends new ones |
+| Stock Return | Library Admin → Distributor Admin | Requested → Accepted (or Rejected) | Accepting moves the unsold copies from the library shelf back into the warehouse |
 
 ## Database (6 tables)
 
 `network`, `enterprise`, `user_account`, `book`, `loan` (including `fine_amount`, `fine_paid`), `work_request` – see [database/schema.sql](database/schema.sql).
 
-## Code structure (24 files)
+## Code structure (21 files)
 
 ```
 src/libralink
 ├── Main.java                 starts the app
 ├── model/                    plain data classes
-│   └── Network, Enterprise, User, Book, Loan, WorkRequest
+│   └── Enterprise, User, Book, Loan, WorkRequest
 ├── db/                       database code (JDBC)
 │   ├── DB.java               interface: getAll, insert, update, delete
 │   ├── DBConnection.java     connects to MySQL
-│   └── NetworkDB, EnterpriseDB, UserDB, BookDB, LoanDB, WorkRequestDB
+│   └── EnterpriseDB, UserDB, BookDB, LoanDB, WorkRequestDB
 └── ui/                       Swing screens
     ├── LoginFrame.java       login, opens the right window for the role
     ├── BaseFrame.java        abstract parent of every role window (sidebar menu + pages)
-    ├── SystemAdminFrame, LibraryAdminFrame, DistributorAdminFrame, LibrarianFrame, PatronFrame
+    ├── LibraryAdminFrame, DistributorAdminFrame, LibrarianFrame, PatronFrame
     ├── BookPanel.java        book CRUD screen (shared by both admins)
     └── UI.java               small helpers (tables, forms, messages, bar chart)
 ```
 
-**OOP used:** interface (`DB<T>` implemented by 6 database classes), abstract class + inheritance
-(`BaseFrame` → 5 role windows), polymorphism (`LoginFrame.createFrame()` returns a `BaseFrame`,
+**OOP used:** interface (`DB<T>` implemented by 5 database classes), abstract class + inheritance
+(`BaseFrame` → 4 role windows), polymorphism (`LoginFrame.createFrame()` returns a `BaseFrame`,
 each subclass has its own `addTabs()` / `loadData()`), encapsulation (private fields + getters).
 
 ## How to run
@@ -98,8 +99,8 @@ docker compose up -d
 2. **librarian** → Holds → Issue Book. Then Loans → Return Book.
    On Loans, return the **OVERDUE** book to create a fine; try issuing a walk-in book to Peter/`patron2`
    (blocked because of his unpaid fine), then log in as **patron2** → My Loans → Pay Fine.
-3. **librarian** → Inter-Library Loans → borrow *Design Patterns* from University Library.
-   **unilibrarian** → Inter-Library Loans → Approve. Later **librarian** → Return to Lender.
+3. **libadmin** → Stock Returns → send 1 × *The Hobbit* back to BookHub (copies stay on the shelf).
+   **distadmin** → Stock Returns → Accept Return (library −1, warehouse +1) or Reject.
 4. **librarian** → Purchase Orders → order 3 × *Introduction to Algorithms*.
    **libadmin** → Purchase Orders → Approve. **distadmin** → Purchase Orders → Ship Order
    (or Reject with a reason, which the library then sees in red).
@@ -108,8 +109,8 @@ docker compose up -d
 
 ## Testing
 
-165 automated checks (all passing), including 106 that drive the real screens. See
-[docs/TEST_REPORT.md](docs/TEST_REPORT.md) for every test with its severity and result.
+146 automated checks (all passing), including 89 that drive the real screens: they fill in forms,
+click the buttons and then check the database. Every suite runs on a fresh copy of the database.
 
 ## Screenshots
 

@@ -190,39 +190,38 @@ public class WorkRequestDB implements DB<WorkRequest> {
         setStatus(r.getId(), "Rejected");
     }
 
-    // ===================== 2. Inter-Library Loan: Library -> Library =====================
+    // ===================== 2. Stock Return: Library -> Distributor =====================
 
-    public void requestIll(User librarian, int bookId, int lenderLibraryId, int quantity, String note)
+    /** Library Admin offers unsold copies back to the distributor. Nothing moves until it is accepted. */
+    public void requestStockReturn(User libraryAdmin, int bookId, int distributorId, int quantity, String reason)
             throws SQLException {
         checkQuantity(quantity);
-        insert(new WorkRequest(WorkRequest.ILL, "Requested", librarian.getId(), librarian.getEnterpriseId(),
-                lenderLibraryId, bookId, quantity, note));
-    }
-
-    /** The lending library sends the copies: its stock goes down, the borrower's goes up. */
-    public void approveIll(WorkRequest r) throws SQLException {
-        checkStatus(r, "Requested");
-        Book book = bookDB.getById(r.getBookId());
-        DBConnection.transaction(() -> {
-            bookDB.changeQuantity(book.getId(), -r.getQuantity());
-            bookDB.addCopies(book, r.getFromEnterpriseId(), r.getQuantity());
-            setStatus(r.getId(), "Approved");
-        });
-    }
-
-    /** The borrowing library sends the copies back: its stock goes down, the lender's goes up. */
-    public void returnIll(WorkRequest r) throws SQLException {
-        checkStatus(r, "Approved");
-        Book lenderBook = bookDB.getById(r.getBookId());
-        Book borrowerBook = bookDB.getByIsbn(lenderBook.getIsbn(), r.getFromEnterpriseId());
-        if (borrowerBook == null || borrowerBook.getQuantity() < r.getQuantity()) {
-            throw new IllegalStateException("Not all borrowed copies are on your shelf. "
-                    + "Wait until they are returned by your patrons.");
+        Book book = bookDB.getById(bookId);
+        if (book == null || book.getEnterpriseId() != libraryAdmin.getEnterpriseId()) {
+            throw new IllegalArgumentException("Choose a book from your own library.");
         }
+        if (book.getQuantity() < quantity) {
+            throw new IllegalStateException("Your library only has " + book.getQuantity()
+                    + " copies of this book on the shelf.");
+        }
+        insert(new WorkRequest(WorkRequest.STOCK_RETURN, "Requested", libraryAdmin.getId(),
+                libraryAdmin.getEnterpriseId(), distributorId, bookId, quantity, reason));
+    }
+
+    /** The library changes its mind before the distributor answers. */
+    public void cancelStockReturn(WorkRequest r) throws SQLException {
+        checkStatus(r, "Requested");
+        delete(r.getId());
+    }
+
+    /** Distributor takes the copies back: library stock goes down, warehouse stock goes up. */
+    public void acceptStockReturn(WorkRequest r) throws SQLException {
+        checkStatus(r, "Requested");
+        Book libraryBook = bookDB.getById(r.getBookId());
         DBConnection.transaction(() -> {
-            bookDB.changeQuantity(borrowerBook.getId(), -r.getQuantity());
-            bookDB.changeQuantity(lenderBook.getId(), r.getQuantity());
-            setStatus(r.getId(), "Returned");
+            bookDB.changeQuantity(libraryBook.getId(), -r.getQuantity());
+            bookDB.addCopies(libraryBook, r.getToEnterpriseId(), r.getQuantity());
+            setStatus(r.getId(), "Accepted");
         });
     }
 
@@ -319,19 +318,6 @@ public class WorkRequestDB implements DB<WorkRequest> {
                 while (rs.next()) {
                     result.put(rs.getString("status"), rs.getInt("total"));
                 }
-            }
-        }
-        return result;
-    }
-
-    /** For the chart: how many requests of each type exist. */
-    public Map<String, Integer> countByType() throws SQLException {
-        Map<String, Integer> result = new LinkedHashMap<>();
-        String sql = "SELECT type, COUNT(*) AS total FROM work_request GROUP BY type ORDER BY type";
-        try (PreparedStatement ps = DBConnection.getConnection().prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                result.put(rs.getString("type"), rs.getInt("total"));
             }
         }
         return result;

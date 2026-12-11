@@ -262,6 +262,7 @@ public class UI {
             case "On loan":
                 return new Color(29, 78, 216);
             case "Issued":
+            case "Accepted":
             case "Shipped":
             case "Replaced":
             case "Returned":

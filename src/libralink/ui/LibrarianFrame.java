@@ -46,16 +46,7 @@ public class LibrarianFrame extends BaseFrame {
     private final UI.StatCard holdsWaiting = new UI.StatCard("Holds waiting", UI.AMBER);
     private final UI.StatCard booksOut = new UI.StatCard("Books on loan", UI.BLUE);
     private final UI.StatCard overdue = new UI.StatCard("Overdue loans", UI.RED);
-    private final UI.StatCard illToAnswer = new UI.StatCard("Loan requests to answer", UI.GREEN);
-
-    // Inter-library loans
-    private final DefaultTableModel illModel = UI.model("ID", "Book", "Qty", "From", "To", "Status", "Message");
-    private final JTable illTable = UI.table(illModel);
-    private List<WorkRequest> ills = new ArrayList<>();
-    private final JComboBox<UI.Item> illLibrary = new JComboBox<>();
-    private final JComboBox<UI.Item> illBook = new JComboBox<>();
-    private final JTextField illQty = new JTextField("1", 3);
-    private final JTextField illNote = new JTextField(15);
+    private final UI.StatCard ordersPending = new UI.StatCard("Orders waiting for approval", UI.GREEN);
 
     // Purchase orders
     private final DefaultTableModel orderModel = UI.model("ID", "Book", "Qty", "Distributor", "Status", "Message");
@@ -82,12 +73,11 @@ public class LibrarianFrame extends BaseFrame {
     protected void addPages() {
         addPage("Home", UI.dashboard("Welcome, " + user.getFullName(),
                 "Issue books for <b>holds</b> or to <b>walk-in</b> patrons, take <b>returns</b> (late returns create "
-                + "a fine of " + UI.dollars(Loan.FINE_PER_DAY) + " per day), borrow from other libraries and "
-                + "order new stock from distributors.",
-                holdsWaiting, booksOut, overdue, illToAnswer));
+                + "a fine of " + UI.dollars(Loan.FINE_PER_DAY) + " per day), order new stock from distributors "
+                + "and report damaged books.",
+                holdsWaiting, booksOut, overdue, ordersPending));
         addPage("Holds", holdsTab());
         addPage("Loans", loansTab());
-        addPage("Inter-Library Loans", illTab());
         addPage("Purchase Orders", ordersTab());
         addPage("Damaged Books", damagedTab());
     }
@@ -115,17 +105,6 @@ public class LibrarianFrame extends BaseFrame {
             }
         }
 
-        ills = requestDB.getForEnterprise(WorkRequest.ILL, libraryId);
-        illModel.setRowCount(0);
-        int toAnswer = 0;
-        for (WorkRequest r : ills) {
-            illModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getQuantity(), r.getFromName(),
-                r.getToName(), r.getStatus(), r.getMessage()});
-            if (r.getToEnterpriseId() == libraryId && r.getStatus().equals("Requested")) {
-                toAnswer++;
-            }
-        }
-
         int waiting = 0;
         for (WorkRequest r : holds) {
             if (r.getStatus().equals("Pending")) {
@@ -135,14 +114,18 @@ public class LibrarianFrame extends BaseFrame {
         holdsWaiting.setValue(waiting);
         booksOut.setValue(onLoan);
         overdue.setValue(late);
-        illToAnswer.setValue(toAnswer);
 
         orders = requestDB.getOutgoing(WorkRequest.PURCHASE_ORDER, libraryId);
         orderModel.setRowCount(0);
+        int pending = 0;
         for (WorkRequest r : orders) {
             orderModel.addRow(new Object[]{r.getId(), r.getBookTitle(), r.getQuantity(), r.getToName(),
                 r.getStatus(), r.getMessage()});
+            if (r.getStatus().equals("Pending Approval")) {
+                pending++;
+            }
         }
+        ordersPending.setValue(pending);
 
         damagedModel.setRowCount(0);
         for (WorkRequest r : requestDB.getOutgoing(WorkRequest.DAMAGED_RETURN, libraryId)) {
@@ -155,16 +138,7 @@ public class LibrarianFrame extends BaseFrame {
 
     /** Fills the drop-down lists used by the "new request" forms. */
     private void loadComboBoxes() throws Exception {
-        if (illLibrary.getItemCount() == 0) {          // other libraries (only needs loading once)
-            for (Enterprise e : enterpriseDB.getByType(Enterprise.LIBRARY)) {
-                if (e.getId() != libraryId) {
-                    illLibrary.addItem(new UI.Item(e.getId(), e.getName()));
-                }
-            }
-        }
-        loadIllBooks();
-
-        orderBook.removeAllItems();                     // books sold by every distributor
+        orderBook.removeAllItems();                    // books sold by every distributor
         damagedDistributor.removeAllItems();
         for (Enterprise d : enterpriseDB.getByType(Enterprise.DISTRIBUTOR)) {
             damagedDistributor.addItem(new UI.Item(d.getId(), d.getName()));
@@ -186,17 +160,6 @@ public class LibrarianFrame extends BaseFrame {
         for (User u : userDB.getByEnterprise(libraryId)) {
             if (u.getRole().equals(User.PATRON)) {
                 issuePatron.addItem(new UI.Item(u.getId(), u.getFullName() + " (" + u.getUsername() + ")"));
-            }
-        }
-    }
-
-    /** Books of the library chosen in the inter-library loan form. */
-    private void loadIllBooks() throws Exception {
-        illBook.removeAllItems();
-        UI.Item library = (UI.Item) illLibrary.getSelectedItem();
-        if (library != null) {
-            for (Book b : bookDB.getByEnterprise(library.getId())) {
-                illBook.addItem(new UI.Item(b.getId(), b.getTitle() + " (" + b.getQuantity() + " available)"));
             }
         }
     }
@@ -241,55 +204,6 @@ public class LibrarianFrame extends BaseFrame {
                     : "Book returned on time and put back on the shelf.");
         }));
         return UI.listPanel("Loans", form, loanTable, returnBook);
-    }
-
-    // ---------------- Inter-library loans ----------------
-
-    private JPanel illTab() {
-        illLibrary.addActionListener(e -> UI.run(this, this::loadIllBooks));
-        JButton send = UI.primary("Send Request");
-        send.addActionListener(e -> UI.run(this, () -> {
-            requestDB.requestIll(user, UI.selectedItemId(illBook, "book"),
-                    UI.selectedItemId(illLibrary, "library"), UI.number(illQty, "Quantity"), illNote.getText().trim());
-            illNote.setText("");
-            refresh();
-            UI.info(this, "Request sent to the other library.");
-        }));
-        JButton approve = UI.primary("Approve (lend our books)");
-        JButton reject = UI.danger("Reject");
-        approve.addActionListener(e -> UI.run(this, () -> {
-            WorkRequest r = selectedIncomingIll();
-            requestDB.approveIll(r);
-            refresh();
-            UI.info(this, "Approved. The books were moved to " + r.getFromName() + ".");
-        }));
-        reject.addActionListener(e -> UI.run(this, () -> {
-            requestDB.reject(selectedIncomingIll(), "Requested");
-            refresh();
-            UI.info(this, "Request rejected.");
-        }));
-        JButton giveBack = UI.secondary("Return to Lender");
-        giveBack.addActionListener(e -> UI.run(this, () -> {
-            WorkRequest r = ills.get(UI.selectedRow(illTable));
-            if (r.getFromEnterpriseId() != libraryId) {
-                throw new IllegalArgumentException("Only " + r.getFromName() + " (the borrowing library) can return these books.");
-            }
-            requestDB.returnIll(r);
-            refresh();
-            UI.info(this, "Books returned to " + r.getToName() + ".");
-        }));
-        JPanel form = UI.rowForm("Borrow books from another library", "Library:", illLibrary, "Book:", illBook,
-                "Qty:", illQty, "Note:", illNote, send);
-        return UI.listPanel("Inter-library loans (sent and received)", form, illTable, approve, reject, giveBack);
-    }
-
-    /** Only the library that OWNS the books may approve or reject. */
-    private WorkRequest selectedIncomingIll() {
-        WorkRequest r = ills.get(UI.selectedRow(illTable));
-        if (r.getToEnterpriseId() != libraryId) {
-            throw new IllegalArgumentException("Only " + r.getToName() + " can answer this request.");
-        }
-        return r;
     }
 
     // ---------------- Purchase orders ----------------

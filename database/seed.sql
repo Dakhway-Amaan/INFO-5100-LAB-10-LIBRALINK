@@ -6,17 +6,13 @@ INSERT INTO network (id, name, city) VALUES
 
 INSERT INTO enterprise (id, name, type, network_id) VALUES
  (1, 'City Public Library', 'Library',     1),
- (2, 'University Library',  'Library',     1),
  (3, 'BookHub Distributor', 'Distributor', 1);
 
--- Passwords are stored as SHA-256 hashes (admin / admin, everyone else / 1234)
+-- Passwords are stored as SHA-256 hashes (everyone's password is 1234)
 INSERT INTO user_account (id, username, password, full_name, role, enterprise_id) VALUES
- (1, 'admin',        SHA2('admin', 256), 'Sam System',  'System Admin',      NULL),
  (2, 'libadmin',     SHA2('1234', 256),  'Lena Lopez',  'Library Admin',     1),
- (3, 'uniadmin',     SHA2('1234', 256),  'Umar Khan',   'Library Admin',     2),
  (4, 'distadmin',    SHA2('1234', 256),  'Dana Brooks', 'Distributor Admin', 3),
  (5, 'librarian',    SHA2('1234', 256),  'Liam Carter', 'Librarian',         1),
- (6, 'unilibrarian', SHA2('1234', 256),  'Uma Patel',   'Librarian',         2),
  (7, 'patron',       SHA2('1234', 256),  'Priya Nair',  'Patron',            1),
  (8, 'patron2',      SHA2('1234', 256),  'Peter Smith', 'Patron',            1);
 
@@ -27,10 +23,6 @@ INSERT INTO book (id, isbn, title, author, price, quantity, enterprise_id) VALUE
  (3,  '978-0743273565', 'The Great Gatsby',           'F. Scott Fitzgerald', 10.99, 3, 1),
  (4,  '978-0132350884', 'Clean Code',                 'Robert C. Martin',    39.99, 1, 1),
  (5,  '978-0547928227', 'The Hobbit',                 'J.R.R. Tolkien',      13.99, 4, 1),
- -- University Library
- (6,  '978-0262033848', 'Introduction to Algorithms', 'Thomas H. Cormen',    89.99, 6, 2),
- (7,  '978-0201633610', 'Design Patterns',            'Erich Gamma',         54.99, 2, 2),
- (8,  '978-0132350884', 'Clean Code',                 'Robert C. Martin',    39.99, 3, 2),
  -- BookHub Distributor warehouse
  (9,  '978-0061120084', 'To Kill a Mockingbird',      'Harper Lee',          10.49, 50, 3),
  (10, '978-0451524935', '1984',                       'George Orwell',        8.75, 40, 3),
@@ -59,5 +51,5 @@ UPDATE loan SET fine_amount = 3.00 WHERE id = 5;
 -- One open request of each kind, ready for the demo
 INSERT INTO work_request (type, status, sender_id, from_enterprise_id, to_enterprise_id, book_id, quantity, message) VALUES
  ('Hold',               'Pending',          7, 1, 1, 3,  1, 'Will pick up on Saturday'),
- ('Inter-Library Loan', 'Requested',        5, 1, 2, 7,  1, 'Patron needs it for a course'),
+ ('Stock Return',       'Requested',        2, 1, 3, 5,  1, 'Too many copies after the holiday rush'),
  ('Purchase Order',     'Pending Approval', 5, 1, 3, 12, 3, 'High demand from students');

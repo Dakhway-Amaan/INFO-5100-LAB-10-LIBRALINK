@@ -24,8 +24,8 @@ CREATE TABLE user_account (
     username       VARCHAR(50)  NOT NULL UNIQUE,
     password       CHAR(64)     NOT NULL,       -- SHA-256 hash, never the plain password
     full_name      VARCHAR(100) NOT NULL,
-    role           VARCHAR(30)  NOT NULL,       -- System Admin, Library Admin, Distributor Admin, Librarian, Patron
-    enterprise_id  INT NULL,                    -- NULL only for the System Admin
+    role           VARCHAR(30)  NOT NULL,       -- Library Admin, Distributor Admin, Librarian, Patron
+    enterprise_id  INT NOT NULL,                -- the library or distributor this user belongs to
     FOREIGN KEY (enterprise_id) REFERENCES enterprise(id)
 );
 
@@ -60,7 +60,7 @@ CREATE TABLE loan (
 -- Work requests between people and enterprises
 CREATE TABLE work_request (
     id                  INT AUTO_INCREMENT PRIMARY KEY,
-    type                VARCHAR(30) NOT NULL,   -- Hold, Inter-Library Loan, Purchase Order, Damaged Return
+    type                VARCHAR(30) NOT NULL,   -- Hold, Purchase Order, Damaged Return, Stock Return
     status              VARCHAR(30) NOT NULL,
     sender_id           INT NOT NULL,
     from_enterprise_id  INT NOT NULL,

@@ -78,8 +78,8 @@ public class LoginFrame extends JFrame {
         usernameField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         passwordField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
 
-        JLabel hint = new JLabel("<html><b>Demo accounts</b><br>admin / admin<br>"
-                + "libadmin, distadmin, librarian,<br>unilibrarian, patron &nbsp;/&nbsp; 1234</html>");
+        JLabel hint = new JLabel("<html><b>Demo accounts</b> (password 1234)<br>"
+                + "libadmin, distadmin, librarian,<br>patron, patron2</html>");
         hint.setForeground(UI.MUTED);
         JPanel hintBox = new JPanel(new BorderLayout());
         hintBox.setBackground(UI.BACKGROUND);
@@ -127,12 +127,10 @@ public class LoginFrame extends JFrame {
 
     /** Polymorphism: every role has its own subclass of BaseFrame. */
     public static BaseFrame createFrame(User user) {
-        if (!user.getRole().equals(User.SYSTEM_ADMIN) && user.getEnterpriseId() == null) {
+        if (user.getEnterpriseId() == null) {
             throw new IllegalStateException("This account is not linked to a library or distributor.");
         }
         switch (user.getRole()) {
-            case User.SYSTEM_ADMIN:
-                return new SystemAdminFrame(user);
             case User.LIBRARY_ADMIN:
                 return new LibraryAdminFrame(user);
             case User.DISTRIBUTOR_ADMIN:

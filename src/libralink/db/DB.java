@@ -3,7 +3,7 @@ package libralink.db;
 import java.sql.SQLException;
 import java.util.List;
 
-/** The basic CRUD operations every database class (NetworkDB, BookDB, ...) provides. */
+/** The basic CRUD operations every database class (BookDB, LoanDB, ...) provides. */
 public interface DB<T> {
 
     List<T> getAll() throws SQLException;          // Read
